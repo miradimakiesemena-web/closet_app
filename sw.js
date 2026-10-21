@@ -1,0 +1,4 @@
+var C="at-v1",F=["./","index.html","app.js","config.js","manifest.json","https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"];
+self.addEventListener("install",function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll(F)}))});
+self.addEventListener("fetch",function(e){if(e.request.method!=="GET"||e.request.url.indexOf("supabase.co")>-1)return;
+e.respondWith(fetch(e.request).then(function(r){var k=r.clone();caches.open(C).then(function(c){c.put(e.request,k)});return r}).catch(function(){return caches.match(e.request)}))});
