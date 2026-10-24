@@ -1,1 +1,16 @@
-{"name":"closet","short_name":"closet","start_url":".","display":"standalone","background_color":"#f7f3ee","theme_color":"#9a5b2e","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+  "name": "closet",
+  "short_name": "closet",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f7f3ee",
+  "theme_color": "#9a5b2e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

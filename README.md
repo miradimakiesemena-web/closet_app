@@ -1,4 +1,4 @@
-# Atelier – déploiement GitHub + Vercel + Supabase
+# closet – déploiement GitHub + Vercel + Supabase
 
 ## 1. Supabase (base de données et comptes)
 1. Créez un compte sur supabase.com puis un projet (région Europe).
