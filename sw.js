@@ -1,5 +1,5 @@
 // Service worker : met en cache l’application pour le mode hors ligne.
-var C = "closet-v2"; // changer ce numéro force la mise à jour du cache
+var C = "closet-v2-2"; // changer ce numéro force la mise à jour du cache
 var F = [
   "./",
   "index.html",
@@ -16,7 +16,8 @@ self.addEventListener("install", function (e) {
   }));
 });
 self.addEventListener("fetch", function (e) {
-  if (e.request.method !== "GET" || e.request.url.indexOf("supabase.co") > -1) {
+  if (e.request.method !== "GET" || (e.request.url.indexOf("supabase.co") > -1 
+      && e.request.url.indexOf("/storage/v1/object/public/") === -1)) {
     return;
   }
   e.respondWith(fetch(e.request).then(function (r) {

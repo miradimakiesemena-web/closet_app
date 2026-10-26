@@ -1,3 +1,8 @@
+# closet v2.2
+
+**Nouveautés v2.2** : compression d’image + Supabase Storage, bilans mensuels avec comparaison, catalogue (ex-galerie) avec bouton Enregistrer, page Ration.
+**Mise à jour d’une installation existante** : exécuter `migration-v2.2.sql` dans Supabase (SQL Editor), puis remplacer les fichiers sur GitHub.
+
 # closet – déploiement GitHub + Vercel + Supabase
 
 ## 1. Supabase (base de données et comptes)

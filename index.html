@@ -258,6 +258,20 @@
         border-bottom: 1px solid var(--bd);
         white-space: nowrap;
       }
+      /* Évolution des dépenses et aperçu du catalogue */
+      .up {
+        color: #d9534f;
+        font-weight: 600;
+      }
+      .down {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      #i-prev {
+        display: none;
+        max-width: 160px;
+        border-radius: 10px;
+      }
     </style>
   </head>
   <body>
@@ -277,6 +291,7 @@
       <!-- En-tête : nom, statut de synchronisation, déconnexion -->
       <header>
         <h1>🪚 closet</h1>
+        <span class="mut">v2.2</span>
         <span class="mut" id="who"></span>
         <span id="st" class="st">…</span>
         <button id="lo">Quitter</button>
@@ -288,12 +303,18 @@
         <section id="p-dep">
           <div class="tot" id="tot"></div>
           <div class="card">
+            <b>📅 Bilan mensuel</b>
+            <input id="d-m" type="month" style="margin:8px 0">
+            <div id="d-mo"></div>
+          </div>
+          <div class="card">
             <div class="grid">
               <input id="d-desc" placeholder="Description">
               <select id="d-cat">
                 <option>Ébénisterie</option>
                 <option>Décoration intérieure</option>
                 <option>Installation électrique</option>
+                <option>Ration</option>
                 <option>Autre</option>
               </select>
               <input id="d-qty" type="number" min="0" step="any" value="1">
@@ -308,10 +329,31 @@
             <option>Ébénisterie</option>
             <option>Décoration intérieure</option>
             <option>Installation électrique</option>
+            <option>Ration</option>
             <option>Autre</option>
           </select>
           <button id="d-pdf" style="margin-bottom:10px">📄 PDF</button>
           <div class="card" id="d-list"></div>
+        </section>
+        <!-- Ration (réservé aux administrateurs) -->
+        <section id="p-ration" class="hide">
+          <div class="card">
+            <b>🍽️ Nouvelle dépense de ration</b>
+            <div class="grid" style="margin-top:8px">
+              <input id="r-desc" placeholder="Description (ex. repas chantier)">
+              <input id="r-qty" type="number" min="0" step="any" value="1">
+              <input id="r-pu" type="number" min="0" step="any" placeholder="Prix unitaire">
+              <input id="r-date" type="date">
+            </div>
+            <p class="mut">Total ligne : <b id="r-line">0,00 €</b></p>
+            <button class="pri" id="r-add">Ajouter</button>
+          </div>
+          <div class="card">
+            <b>📅 Bilan mensuel de la ration</b>
+            <input id="r-m" type="month" style="margin:8px 0">
+            <div id="r-mo"></div>
+          </div>
+          <div class="card" id="r-list"></div>
         </section>
         <!-- Livraisons -->
         <section id="p-liv" class="hide">
@@ -338,11 +380,19 @@
           </div>
           <div id="n-list"></div>
         </section>
-        <!-- Galerie d’images -->
+        <!-- Catalogue -->
         <section id="p-img" class="hide">
           <div class="card">
-            <input id="i-cap" placeholder="Légende" style="margin-bottom:8px">
-            <input id="i-file" type="file" accept="image/*" multiple>
+            <b>🗂️ Nouvelle pièce du catalogue</b>
+            <input id="i-file" type="file" accept="image/*" style="margin:8px 0">
+            <img id="i-prev" alt="Aperçu">
+            <p class="mut" id="i-info"></p>
+            <div class="grid">
+              <input id="i-cap" placeholder="Nom (ex. commode noyer)">
+              <input id="i-price" type="number" min="0" step="any" placeholder="Prix indicatif (€)">
+            </div>
+            <textarea id="i-desc" rows="2" placeholder="Description, dimensions, matériaux…" style="margin-top:8px"></textarea>
+            <button class="pri" id="i-save" style="margin-top:8px">Enregistrer dans le catalogue</button>
           </div>
           <div class="gal" id="i-list"></div>
         </section>

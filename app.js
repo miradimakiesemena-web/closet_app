@@ -24,9 +24,10 @@
   var STAT = ["Commandée", "En transit", "Livrée", "Problème"];
   var TABS = [
     ["dep", "💶 Dépenses"],
+    ["ration", "🍽️ Ration"],
     ["liv", "🚚 Livraisons"],
     ["note", "📝 Notes"],
-    ["img", "🖼️ Galerie"],
+    ["img", "🗂️ Catalogue"],
     ["chat", "💬 Chat"]
   ];
   COLS.forEach(function (c) {
@@ -147,6 +148,7 @@
     }
     syncing = true;
     try {
+      await uploadPendingImages();
       var rows = [];
       COLS.forEach(function (c) {
         for (var k in S[c]) {
@@ -325,7 +327,8 @@
     };
     $("nav").appendChild(b);
   });
-  $("d-date").value = $("l-date").value = new Date().toISOString().slice(0, 10);
+  $("d-date").value = $("l-date").value = $("r-date").value = new Date().toISOString().slice(0, 10);
+  $("d-m").value = $("r-m").value = thisMonth();
 
   // Total de la ligne de dépense en cours de saisie (quantité × prix unitaire).
   function line() {
@@ -356,6 +359,36 @@
     $("d-line").textContent = eur(0);
   };
   $("d-f").onchange = render;
+  $("d-m").onchange = $("r-m").onchange = render;
+
+  // ---- Page Ration : dépenses enregistrées avec la catégorie « Ration »
+  function rationLine() {
+    return (parseFloat($("r-qty").value) || 0) * (parseFloat($("r-pu").value) || 0);
+  }
+  ["r-qty", "r-pu"].forEach(function (i) {
+    $(i).oninput = function () {
+      $("r-line").textContent = eur(rationLine());
+    };
+  });
+  $("r-add").onclick = function () {
+    var d = $("r-desc").value.trim();
+    if (!d || !rationLine() || !isAdmin) {
+      return;
+    }
+    put("expenses", {
+      id: newId(),
+      desc: d,
+      cat: RATION,
+      qty: parseFloat($("r-qty").value) || 0,
+      pu: parseFloat($("r-pu").value) || 0,
+      date: $("r-date").value,
+      by: myName()
+    });
+    $("r-desc").value = "";
+    $("r-pu").value = "";
+    $("r-qty").value = "1";
+    $("r-line").textContent = eur(0);
+  };
   $("l-add").onclick = function () {
     var it = $("l-item").value.trim();
     if (!it) {
@@ -389,48 +422,153 @@
     $("n-t").value = $("n-b").value = "";
   };
 
-  // Réduit une image (900 px max, JPEG) pour qu’elle reste légère à synchroniser.
-  function shrink(f) {
+  // ============================================================
+  // Catalogue : compression d’image dans le navigateur + Supabase Storage
+  // ============================================================
+  var BUCKET = "catalogue";     // bucket Supabase (voir migration-v2.2.sql)
+  var RATION = "Ration";        // catégorie de dépense de la page Ration
+  var MAX_SIDE = 1280;          // taille maximale du grand côté (px)
+  var TARGET_BYTES = 150000;    // poids visé après compression
+  var catalogImage = null;      // image compressée, en attente d’enregistrement
+
+  // Poids lisible : 3,2 Mo ou 140 Ko.
+  function formatSize(n) {
+    return n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " Mo" : Math.round(n / 1024) + " Ko";
+  }
+
+  // Charge une image en respectant son orientation (photos de téléphone).
+  function loadBitmap(file) {
+    var viaImage = function () {
+      return new Promise(function (res, rej) {
+        var im = new Image();
+        im.onload = function () {
+          res(im);
+        };
+        im.onerror = rej;
+        im.src = URL.createObjectURL(file);
+      });
+    };
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: "from-image" }).catch(viaImage);
+    }
+    return viaImage();
+  }
+
+  function canvasToBlob(cv, type, q) {
+    return new Promise(function (res) {
+      cv.toBlob(res, type, q);
+    });
+  }
+
+  function blobToDataUrl(b) {
     return new Promise(function (res, rej) {
       var r = new FileReader();
       r.onload = function () {
-        var im = new Image();
-        im.onload = function () {
-          var s = Math.min(1, 900 / Math.max(im.width, im.height));
-          var cv = document.createElement("canvas");
-          cv.width = Math.round(im.width * s);
-          cv.height = Math.round(im.height * s);
-          cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
-          var q = .7;
-          var u = cv.toDataURL("image/jpeg", q);
-          while (u.length > 180000 && q > .3) {
-            q -= .1;
-            u = cv.toDataURL("image/jpeg", q);
-          }
-          res(u);
-        };
-        im.onerror = rej;
-        im.src = r.result;
+        res(r.result);
       };
       r.onerror = rej;
-      r.readAsDataURL(f);
+      r.readAsDataURL(b);
     });
   }
-  $("i-file").onchange = async function (e) {
-    var fs = [].slice.call(e.target.files);
-    for (var i = 0; i < fs.length; i++) {
+
+  // Réduit l’image (WebP si le navigateur le permet, sinon JPEG) jusqu’à ~150 Ko :
+  // qualité décroissante, puis dimensions réduites de 25 % si c’est encore trop lourd.
+  async function shrink(file) {
+    var bmp = await loadBitmap(file);
+    var side = MAX_SIDE;
+    var best = null;
+    for (var round = 0; round < 4; round++) {
+      var s = Math.min(1, side / Math.max(bmp.width, bmp.height));
+      var cv = document.createElement("canvas");
+      cv.width = Math.round(bmp.width * s);
+      cv.height = Math.round(bmp.height * s);
+      cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+      for (var qi = 8; qi >= 4; qi--) {
+        var type = "image/webp";
+        var blob = await canvasToBlob(cv, type, qi / 10);
+        if (!blob || blob.type !== type) {
+          type = "image/jpeg";
+          blob = await canvasToBlob(cv, type, qi / 10);
+        }
+        best = blob;
+        if (blob.size <= TARGET_BYTES) {
+          return { src: await blobToDataUrl(blob), bytes: blob.size, original: file.size };
+        }
+      }
+      side = Math.round(side * 0.75);
+    }
+    return { src: await blobToDataUrl(best), bytes: best.size, original: file.size };
+  }
+
+  // Envoie vers Supabase Storage les images en attente, puis retire leur copie locale lourde.
+  // Si l’envoi échoue, l’image reste dans la base (ancien fonctionnement) : rien n’est perdu.
+  async function uploadPendingImages() {
+    for (var k in S.images) {
+      var it = S.images[k];
+      if (!it.pending || !it.src) {
+        continue;
+      }
       try {
-        put("images", {
-          id: newId(),
-          src: await shrink(fs[i]),
-          cap: $("i-cap").value.trim(),
-          by: myName()
-        });
-      } catch (x) {
+        var blob = await (await fetch(it.src)).blob();
+        var path = it.id + (blob.type === "image/webp" ? ".webp" : ".jpg");
+        var up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type });
+        if (!up.error || /exists|duplicate/i.test(up.error.message || "")) {
+          it.path = path;
+          delete it.src;
+          save();
+        }
+      } catch (e) {
+        // envoi reporté à la prochaine synchronisation
       }
     }
-    e.target.value = "";
-    $("i-cap").value = "";
+  }
+
+  // Adresse d’affichage d’une image du catalogue (copie locale ou Storage).
+  function imageUrl(x) {
+    if (x.src) {
+      return x.src;
+    }
+    return x.path ? sb.storage.from(BUCKET).getPublicUrl(x.path).data.publicUrl : "";
+  }
+
+  // Choix d’un fichier : compression immédiate et aperçu.
+  $("i-file").onchange = async function (e) {
+    var f = e.target.files[0];
+    if (!f) {
+      return;
+    }
+    $("i-info").textContent = "Compression en cours…";
+    try {
+      catalogImage = await shrink(f);
+      $("i-prev").src = catalogImage.src;
+      $("i-prev").style.display = "block";
+      $("i-info").textContent = "Image compressée : " + formatSize(catalogImage.original)
+        + " → " + formatSize(catalogImage.bytes);
+    } catch (x) {
+      catalogImage = null;
+      $("i-info").textContent = "Image illisible, essayez un autre fichier.";
+    }
+  };
+
+  // Bouton « Enregistrer » : ajoute la pièce au catalogue.
+  $("i-save").onclick = function () {
+    var name = $("i-cap").value.trim();
+    if (!catalogImage || !name) {
+      $("i-info").textContent = "Choisissez une image et saisissez un nom.";
+      return;
+    }
+    put("images", {
+      id: newId(),
+      src: catalogImage.src,
+      cap: name,
+      desc: $("i-desc").value.trim(),
+      price: parseFloat($("i-price").value) || 0,
+      by: myName()
+    });
+    catalogImage = null;
+    $("i-cap").value = $("i-desc").value = $("i-price").value = $("i-file").value = "";
+    $("i-prev").style.display = "none";
+    $("i-info").textContent = "Pièce enregistrée dans le catalogue.";
   };
 
   // Envoie le message saisi dans le chat.
@@ -571,11 +709,83 @@
   };
 
   // ============================================================
+  // Bilans mensuels et comparaison avec le mois précédent
+  // ============================================================
+  var MONTHS_BACK = 6; // nombre de mois affichés dans l’historique
+
+  // Mois en cours au format « 2026-10 ».
+  function thisMonth() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  }
+
+  // Décale un mois (« 2026-01 », -1 → « 2025-12 »).
+  function monthShift(ym, delta) {
+    var d = new Date(ym + "-15T12:00:00");
+    d.setMonth(d.getMonth() + delta);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  }
+
+  function monthLabel(ym) {
+    return new Date(ym + "-15T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  }
+
+  // Total des dépenses d’un mois (option : une seule catégorie).
+  function monthTotal(list, ym, cat) {
+    return list.reduce(function (s, x) {
+      var ok = (x.date || "").slice(0, 7) === ym && (!cat || x.cat === cat);
+      return s + (ok ? x.qty * x.pu : 0);
+    }, 0);
+  }
+
+  // Évolution « ↗ +120,00 € (+12,5 %) » : rouge si ça augmente, vert si ça baisse.
+  function trend(cur, prev) {
+    var diff = cur - prev;
+    if (Math.abs(diff) < 0.005) {
+      return '<span class="mut">= stable</span>';
+    }
+    var pct = prev > 0
+      ? " (" + (diff > 0 ? "+" : "") + (diff / prev * 100).toFixed(1).replace(".", ",") + " %)"
+      : "";
+    return '<span class="' + (diff > 0 ? "up" : "down") + '">'
+      + (diff > 0 ? "↗ +" : "↘ ") + eur(diff) + pct + "</span>";
+  }
+
+  // Bilan d’un mois : total, comparaison, détail par catégorie et historique.
+  function monthlyHtml(list, ym) {
+    var prev = monthShift(ym, -1);
+    var cur = monthTotal(list, ym);
+    var before = monthTotal(list, prev);
+    var h = '<div class="tot"><div><b>' + eur(cur) + "</b><span>" + monthLabel(ym) + "</span></div>"
+      + "<div><b>" + eur(before) + "</b><span>" + monthLabel(prev) + "</span></div></div>"
+      + "<p>" + trend(cur, before) + ' <span class="mut">vs mois précédent</span></p>';
+    var cats = {};
+    list.forEach(function (x) {
+      var m = (x.date || "").slice(0, 7);
+      if (m === ym || m === prev) {
+        cats[x.cat] = 1;
+      }
+    });
+    Object.keys(cats).forEach(function (c) {
+      h += '<div class="row"><span>' + esc(c) + "</span><span>" + eur(monthTotal(list, ym, c)) + " "
+        + trend(monthTotal(list, ym, c), monthTotal(list, prev, c)) + "</span></div>";
+    });
+    h += '<p class="mut" style="margin-top:10px">Derniers mois</p>';
+    for (var i = 0; i < MONTHS_BACK; i++) {
+      var m = monthShift(ym, -i);
+      var t = monthTotal(list, m);
+      h += '<div class="row"><span>' + monthLabel(m) + "</span><span>" + eur(t) + " "
+        + trend(t, monthTotal(list, monthShift(m, -1))) + "</span></div>";
+    }
+    return h;
+  }
+
+  // ============================================================
   // Affichage des écrans
   // ============================================================
   // Redessine tous les écrans à partir des données locales.
   function render() {
-    if (!isAdmin && tab === "dep") {
+    if (!isAdmin && (tab === "dep" || tab === "ration")) {
       tab = "liv";
     }
     TABS.forEach(function (t) {
@@ -583,7 +793,8 @@
     });
     [].forEach.call($("nav").children, function (b) {
       b.className = b.dataset.t === tab ? "act" : "";
-      b.style.display = (b.dataset.t === "dep" && !isAdmin) ? "none" : "";
+      var adminOnly = b.dataset.t === "dep" || b.dataset.t === "ration";
+      b.style.display = (adminOnly && !isAdmin) ? "none" : "";
     });
     $("who").textContent = myName() + (isAdmin ? " · admin" : "");
     status();
@@ -601,6 +812,19 @@
       h += '<div><b>' + eur(by[k]) + '</b><span>' + esc(k) + '</span></div>';
     });
     $("tot").innerHTML = h;
+    $("d-mo").innerHTML = monthlyHtml(all, $("d-m").value || thisMonth());
+    var rationList = all.filter(function (x) {
+      return x.cat === RATION;
+    });
+    $("r-mo").innerHTML = monthlyHtml(rationList, $("r-m").value || thisMonth());
+    $("r-list").innerHTML = rationList.length ? rationList.sort(function (a, b) {
+      return (b.date || "").localeCompare(a.date || "");
+    }).map(function (x) {
+      return '<div class="row"><div><b>' + esc(x.desc) + "</b>" + pend(x)
+        + '<div class="mut">' + esc(x.date) + " · " + x.qty + " × " + eur(x.pu) + " · " + esc(x.by) + "</div></div>"
+        + '<div style="text-align:right"><b>' + eur(x.qty * x.pu) + '</b><br><button data-del="expenses|'
+        + x.id + '">✕</button></div></div>';
+    }).join("") : '<span class="mut">Aucune dépense de ration.</span>';
     var sh = all.filter(function (x) {
       return !f || x.cat === f;
     }).sort(function (a, b) {
@@ -682,19 +906,13 @@
       return b.updatedAt - a.updatedAt;
     });
     $("i-list").innerHTML = is.length ? is.map(function (x) {
-      return '<div class="card" style="padding:6px"><img src="'
-          + esc(x.src)
-          + '" alt="'
-          + esc(x.cap)
-          + '"><div class="mut" style="margin-top:4px">'
-          + esc(x.cap)
-          + pend(x)
-          + '<br>'
-          + esc(x.by)
-          + ' <button data-del="images|'
-          + x.id
-          + '">✕</button></div></div>';
-    }).join("") : '<p class="mut">Aucune image.</p>';
+      return '<div class="card" style="padding:6px"><img src="' + esc(imageUrl(x))
+        + '" alt="' + esc(x.cap) + '" loading="lazy">'
+        + '<div style="margin-top:6px"><b>' + esc(x.cap) + "</b>" + pend(x)
+        + (x.price ? "<div><b>" + eur(x.price) + "</b></div>" : "")
+        + (x.desc ? '<div class="mut">' + esc(x.desc) + "</div>" : "")
+        + '<div class="mut">' + esc(x.by) + ' <button data-del="images|' + x.id + '">✕</button></div></div></div>';
+    }).join("") : '<p class="mut">Aucune pièce dans le catalogue.</p>';
     var ms = live("messages").sort(function (a, b) {
       return a.updatedAt - b.updatedAt;
     }).slice(-150);
