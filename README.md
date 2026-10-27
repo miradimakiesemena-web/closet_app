@@ -1,32 +1,31 @@
-# closet v2.2
+# closet v3.0 – étapes 1 et 2
 
-**Nouveautés v2.2** : compression d’image + Supabase Storage, bilans mensuels avec comparaison, catalogue (ex-galerie) avec bouton Enregistrer, page Ration.
-**Mise à jour d’une installation existante** : exécuter `migration-v2.2.sql` dans Supabase (SQL Editor), puis remplacer les fichiers sur GitHub.
+Nouveau design branché sur vos données : tableau de bord, annonces, profil, équipe, rôles.
 
-# closet – déploiement GitHub + Vercel + Supabase
+## Fichiers
+- `index.html`, `app.js`, `config.js`, `sw.js`, `manifest.json`, `icon.svg` : l’application (même organisation qu’avant).
+- `v3.js` : tableau de bord, annonces, profil, équipe, notifications (nouveau).
+- `supabase.sql`, `migration-v2.2.sql`, `migration-v3.0.sql` : base de données.
 
-## 1. Supabase (base de données et comptes)
-1. Créez un compte sur supabase.com puis un projet (région Europe).
-2. SQL Editor > New query : collez `supabase.sql` > Run.
-3. Project Settings > API : copiez **Project URL** et la clé **anon public**. Collez-les dans `config.js`.
-4. (Recommandé) Authentication > Providers > Email : décochez « Confirm email » si vous voulez éviter la validation par e-mail.
+## Mise à jour d’une installation existante
+1. Supabase > SQL Editor : lancer `migration-v3.0.sql` (si `migration-v2.2.sql` n’a pas encore été lancé, le faire avant).
+2. GitHub : remplacer les fichiers par ceux de ce dossier (tous à la racine), en ajoutant `v3.js`.
+3. Garder votre `config.js` actuel si l’URL et la clé sont déjà corrects.
+4. Se connecter en administrateur, ouvrir Paramètres et renseigner le taux du jour.
 
-## 2. GitHub
-1. Créez un dépôt (privé) sur github.com.
-2. Envoyez-y tous les fichiers de ce dossier (Add file > Upload files, glissez-déposez).
+## Devises (étape 2)
+- Dépenses et Ration : saisie et calculs en FC. Boutons « FC / $ » en haut de la page, et un toucher sur un montant le convertit ligne par ligne.
+- Catalogue (et Commandes à venir) : prix en $ par défaut, convertibles en FC.
+- Tableau de bord : les deux devises sont affichées.
+- Le taux du jour est saisi par un administrateur dans Paramètres.
 
-## 3. Vercel
-1. Sur vercel.com : Add New > Project > importez le dépôt GitHub. Aucun réglage : Framework « Other », rien à construire.
-2. Deploy. Vous obtenez une adresse permanente (domaine perso possible dans Settings > Domains).
-3. Chaque modification poussée sur GitHub redéploie automatiquement.
+## Droits
+| Section | Administrateur | Employé |
+|---|---|---|
+| Dépenses, Ration | tout | aucun accès (aussi côté serveur) |
+| Annonces, taux du jour | publier / modifier | lecture seule |
+| Profil | le sien | le sien |
+| Rôle | donné dans Supabase (table `profiles`) | jamais modifiable |
 
-## 4. Premier administrateur et équipe
-1. Ouvrez l’adresse, « Créer un compte » avec votre e-mail.
-2. Supabase > Table Editor > `profiles` : passez votre `role` à `admin`.
-3. Chaque employé crée son compte ; vous passez son `role` à `employe` (ou `admin`) pour l’activer. Les comptes `en_attente` n’ont accès à rien.
-4. Sur téléphone : ouvrez l’adresse puis « Ajouter à l’écran d’accueil ».
-
-## Limites
-- Seuls les admins lisent les dépenses (règle appliquée côté serveur).
-- Images ≈ 180 Ko max chacune (stockées dans la base).
-- Lecture limitée à 1000 éléments à l’ouverture ; au-delà, prévoir une pagination.
+## À venir
+Étape 3 : sélection, modification, copie des lignes et page Commandes.

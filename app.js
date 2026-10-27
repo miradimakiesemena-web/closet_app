@@ -12,17 +12,23 @@
   var $ = function (i) {
     return document.getElementById(i);
   };
-  var COLS = ["expenses", "deliveries", "notes", "images", "messages"];
+  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders"];
   var S = {};
   var sb = supabase.createClient(CFG.url, CFG.key);
   var me = null;
   var isAdmin = false;
   var online = navigator.onLine;
-  var tab = "liv";
+  var tab = "home";
   var syncing = false;
   var listening = false;
   var STAT = ["Commandée", "En transit", "Livrée", "Problème"];
   var TABS = [
+    ["home", "🏠"],
+    ["svc", "Services"],
+    ["ann", "📢"],
+    ["team", "👥"],
+    ["set", "⚙️"],
+    ["cmd", "🧾"],
     ["dep", "💶 Dépenses"],
     ["ration", "🍽️ Ration"],
     ["liv", "🚚 Livraisons"],
@@ -63,15 +69,89 @@
     return d.innerHTML;
   }
 
-  // Formate un montant en euros pour l’écran (ex. 1 234,50 €).
-  function eur(n) {
-    return (n || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        + " €";
+  // ============================================================
+  // Devises : FC (dépenses, ration) et $ (catalogue, commandes)
+  // Le taux du jour est enregistré par un administrateur (Paramètres).
+  // ============================================================
+  var viewCur = "fc";   // devise d’affichage de la section en cours de dessin
+  var flipped = {};     // lignes converties une à une (touche sur le montant)
+  var VIEW = { dep: "fc", ration: "fc", img: "usd" };
+  try {
+    Object.assign(VIEW, JSON.parse(localStorage.getItem("at-cur")) || {});
+  } catch (e) {
+    // réglages d’affichage par défaut
   }
+
+  // Taux du jour : combien de FC valent 1 $ (0 si non défini).
+  function rateNow() {
+    var r = S.settings && S.settings.rate;
+    return r && !r.deleted ? Number(r.value) || 0 : 0;
+  }
+
+  function fmtFc(n) {
+    return Math.round(n || 0).toLocaleString("fr-FR") + " FC";
+  }
+
+  function usdFmt(n) {
+    return "$ " + (n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  }
+
+  // Montant calculé en FC, affiché dans la devise choisie pour la section.
+  function eur(n) {
+    return viewCur === "usd" && rateNow() ? usdFmt(n / rateNow()) : fmtFc(n);
+  }
+
+  // Idem pour une ligne : toucher le montant la bascule FC ↔ $.
+  function eurRow(n, id) {
+    var c = flipped[id] ? (viewCur === "usd" ? "fc" : "usd") : viewCur;
+    return c === "usd" && rateNow() ? usdFmt(n / rateNow()) : fmtFc(n);
+  }
+
+  // Prix du catalogue (saisi en $) : affichable en FC.
+  function priceFmt(n, id) {
+    var c = flipped["p" + id] ? (VIEW.img === "usd" ? "fc" : "usd") : VIEW.img;
+    return c === "fc" && rateNow() ? fmtFc(n * rateNow()) : usdFmt(n);
+  }
+
+  // « 1 250 000 FC ≈ $ 446 » sous les champs de saisie.
+  function eurPlus(n) {
+    return fmtFc(n) + (rateNow() ? " ≈ " + usdFmt(n / rateNow()) : "");
+  }
+
+  // Boutons FC / $ en haut de Dépenses, Ration et Catalogue + message d’aide.
+  function drawCurSwitch() {
+    [].forEach.call(document.querySelectorAll("[data-cur]"), function (b) {
+      var p = b.dataset.cur.split(":");
+      b.className = VIEW[p[0]] === p[1] ? "sm act" : "sm";
+    });
+    var txt = rateNow()
+      ? "Touchez un montant pour le convertir ligne par ligne. Taux : 1 $ = " + rateNow().toLocaleString("fr-FR") + " FC"
+      : "Taux du jour non défini : un administrateur doit le saisir dans Paramètres.";
+    [].forEach.call(document.querySelectorAll(".curhint"), function (el) {
+      el.textContent = txt;
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-flip],[data-cur]") : null;
+    if (!b) {
+      return;
+    }
+    if (b.dataset.flip) {
+      flipped[b.dataset.flip] = !flipped[b.dataset.flip];
+    }
+    if (b.dataset.cur) {
+      var p = b.dataset.cur.split(":");
+      VIEW[p[0]] = p[1];
+      flipped = {};
+      localStorage.setItem("at-cur", JSON.stringify(VIEW));
+    }
+    render();
+  });
 
   // Formate un montant pour le PDF (sa police ne gère pas le symbole €).
   function eurp(n) {
-    return (n || 0).toFixed(2).replace(".", ",") + " EUR";
+    return Math.round(n || 0) + " FC";
   }
 
   // Prénom de l’utilisateur connecté.
@@ -190,6 +270,9 @@
     var c = l[r.id];
     if (!c || r.updated_at > c.updatedAt) {
       l[r.id] = r.data;
+      if (window.CL && CL.onRemote) {
+        CL.onRemote(r);
+      }
       return true;
     }
     return false;
@@ -247,11 +330,11 @@
     me = s.user;
     var role = localStorage.getItem("at-role");
     if (online) {
-      var p = await sb.from("profiles").select("name,role").eq("id", me.id).single();
+      var p = await sb.from("profiles").select("name,pseudo,role").eq("id", me.id).single();
       if (p.data) {
         role = p.data.role;
         localStorage.setItem("at-role", role);
-        localStorage.setItem("at-name", p.data.name || "");
+        localStorage.setItem("at-name", p.data.pseudo || p.data.name || "");
       }
     }
     if (role !== "admin" && role !== "employe") {
@@ -261,7 +344,7 @@
     }
     isAdmin = role === "admin";
     show(true);
-    if (isAdmin && tab === "liv" && !localStorage.getItem("at-tab")) {
+    if (isAdmin && tab === "__aucun__" && !localStorage.getItem("at-tab")) {
       tab = "dep";
     }
     render();
@@ -336,7 +419,7 @@
   }
   ["d-qty", "d-pu"].forEach(function (i) {
     $(i).oninput = function () {
-      $("d-line").textContent = eur(line());
+      $("d-line").textContent = eurPlus(line());
     };
   });
   $("d-add").onclick = function () {
@@ -367,7 +450,7 @@
   }
   ["r-qty", "r-pu"].forEach(function (i) {
     $(i).oninput = function () {
-      $("r-line").textContent = eur(rationLine());
+      $("r-line").textContent = eurPlus(rationLine());
     };
   });
   $("r-add").onclick = function () {
@@ -786,7 +869,7 @@
   // Redessine tous les écrans à partir des données locales.
   function render() {
     if (!isAdmin && (tab === "dep" || tab === "ration")) {
-      tab = "liv";
+      tab = "home";
     }
     TABS.forEach(function (t) {
       $("p-" + t[0]).classList.toggle("hide", t[0] !== tab);
@@ -797,7 +880,11 @@
       b.style.display = (adminOnly && !isAdmin) ? "none" : "";
     });
     $("who").textContent = myName() + (isAdmin ? " · admin" : "");
+    if (window.CL && CL.onRender) {
+      CL.onRender();
+    }
     status();
+    drawCurSwitch();
     var all = live("expenses");
     var f = $("d-f").value;
     var tot = 0;
@@ -807,12 +894,14 @@
       tot += t;
       by[x.cat] = (by[x.cat] || 0) + t;
     });
+    viewCur = VIEW.dep;
     var h = '<div><b>' + eur(tot) + '</b><span>Total général</span></div>';
     Object.keys(by).forEach(function (k) {
       h += '<div><b>' + eur(by[k]) + '</b><span>' + esc(k) + '</span></div>';
     });
     $("tot").innerHTML = h;
     $("d-mo").innerHTML = monthlyHtml(all, $("d-m").value || thisMonth());
+    viewCur = VIEW.ration;
     var rationList = all.filter(function (x) {
       return x.cat === RATION;
     });
@@ -822,9 +911,11 @@
     }).map(function (x) {
       return '<div class="row"><div><b>' + esc(x.desc) + "</b>" + pend(x)
         + '<div class="mut">' + esc(x.date) + " · " + x.qty + " × " + eur(x.pu) + " · " + esc(x.by) + "</div></div>"
-        + '<div style="text-align:right"><b>' + eur(x.qty * x.pu) + '</b><br><button data-del="expenses|'
+        + '<div style="text-align:right"><button class="amt" data-flip="' + x.id + '">'
+        + eurRow(x.qty * x.pu, x.id) + '</button><br><button data-del="expenses|'
         + x.id + '">✕</button></div></div>';
     }).join("") : '<span class="mut">Aucune dépense de ration.</span>';
+    viewCur = VIEW.dep;
     var sh = all.filter(function (x) {
       return !f || x.cat === f;
     }).sort(function (a, b) {
@@ -848,14 +939,15 @@
           + eur(x.pu)
           + ' · '
           + esc(x.by)
-          + '</div></div><div style="text-align:right"><b>'
-          + eur(x.qty * x.pu)
-          + '</b><br><button data-del="expenses|'
+          + '</div></div><div style="text-align:right"><button class="amt" data-flip="' + x.id + '">'
+          + eurRow(x.qty * x.pu, x.id)
+          + '</button><br><button data-del="expenses|'
           + x.id
           + '">✕</button></div></div>';
     }).join("")
         + (f ? '<div class="row"><b>Sous-total</b><b>' + eur(sub) + '</b></div>' : "")
       : '<span class="mut">Aucune dépense.</span>';
+    viewCur = "fc";
     var ds = live("deliveries").sort(function (a, b) {
       return (b.date || "").localeCompare(a.date || "") || b.updatedAt - a.updatedAt;
     });
@@ -909,7 +1001,7 @@
       return '<div class="card" style="padding:6px"><img src="' + esc(imageUrl(x))
         + '" alt="' + esc(x.cap) + '" loading="lazy">'
         + '<div style="margin-top:6px"><b>' + esc(x.cap) + "</b>" + pend(x)
-        + (x.price ? "<div><b>" + eur(x.price) + "</b></div>" : "")
+        + (x.price ? '<div><button class="amt" data-flip="p' + x.id + '"><b>' + priceFmt(x.price, x.id) + "</b></button></div>" : "")
         + (x.desc ? '<div class="mut">' + esc(x.desc) + "</div>" : "")
         + '<div class="mut">' + esc(x.by) + ' <button data-del="images|' + x.id + '">✕</button></div></div></div>';
     }).join("") : '<p class="mut">Aucune pièce dans le catalogue.</p>';
@@ -946,5 +1038,15 @@
     navigator.serviceWorker.register("sw.js").catch(function () {
     });
   }
+  // Passerelle pour v3.js (tableau de bord, annonces, profil, équipe).
+  window.CL = {
+    S: S, sb: sb, put: put, live: live, esc: esc, newId: newId, myName: myName,
+    thisMonth: thisMonth, monthShift: monthShift, monthTotal: monthTotal,
+    me: function () { return me; },
+    admin: function () { return isAdmin; },
+    tab: function () { return tab; },
+    go: function (t) { tab = t; render(); }
+  };
+
   start();
 })();
