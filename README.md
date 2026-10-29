@@ -27,12 +27,22 @@ Nouveau design branché sur vos données : tableau de bord, annonces, profil, é
 - Bouton « + » du menu : nouvelle commande (informations, livraison, coût de livraison). « Commandes » : liste, bilan mensuel et grille des livraisons.
 - Fichiers ajoutés : `actions.js`, `orders.js`.
 
+## Améliorations (v3.1)
+- Flèche de retour agrandie, effet de survol sur les blocs du tableau de bord, photo de profil devant la cloche.
+- Paramètres > Apparence : mode sombre ou éclairé.
+- Chat : bouton d’envoi en icône bleue, vos messages en bleu, sélection (appui long), modification et suppression de ses propres messages, nom et photo cliquables pour voir le profil.
+- Équipe : le rôle « employe » s’affiche « Technicien » (la valeur dans Supabase ne change pas).
+- Commandes : couleur du produit (sélecteur, nom, code hexadécimal), export PDF.
+- Services > Paiement (administrateurs) : acomptes, soldes et reste à encaisser par commande (`payments.js`).
+- Mise à jour : lancer `migration-v3.1.sql` dans Supabase, puis remplacer les fichiers sur GitHub (ajouter `payments.js`).
+
 ## Droits
 | Section | Administrateur | Employé |
 |---|---|---|
-| Dépenses, Ration | tout | aucun accès (aussi côté serveur) |
+| Dépenses, Ration, Paiement | tout | aucun accès (aussi côté serveur) |
 | Annonces, taux du jour | publier / modifier | lecture seule |
 | Profil | le sien | le sien |
+| Messages du chat | supprimer ceux des autres | modifier/supprimer les siens |
 | Rôle | donné dans Supabase (table `profiles`) | jamais modifiable |
 
 ## À venir

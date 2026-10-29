@@ -62,6 +62,8 @@
       return '<div class="row' + (CL.SEL["orders|" + o.id] ? " sel" : "") + '" data-sel="orders|' + o.id + '"><div>'
         + "<b>" + esc(o.ar) + "</b>" + (o.pending ? ' <span class="pend">⏳</span>' : "")
         + '<div class="mut">' + esc(o.cl) + " · " + o.qty + " × " + price(o) + " · " + esc(o.date) + "</div>"
+        + (o.color ? '<div class="mut"><span class="sw" style="background:' + esc(o.color) + '"></span>'
+          + esc(o.colorName || "") + " · " + esc(o.color.toUpperCase()) + "</div>" : "")
         + '<div class="mut">🚚 ' + esc(o.status || STATUTS[0]) + (o.ad ? " · " + esc(o.ad) : "") + "</div></div>"
         + '<div style="text-align:right"><button class="amt" data-oflip="' + o.id + '">' + show(p.total, o.id)
         + '</button><div class="mut">dont livraison ' + show(p.deliv, "d" + o.id) + "</div></div></div>";
@@ -80,6 +82,7 @@
         : "Taux du jour non défini : un administrateur doit le saisir dans Paramètres.") + "</p>"
       + '<button class="pri" data-go="cnew" style="width:100%;margin-bottom:10px">➕ Nouvelle commande</button>'
       + '<button class="sm" data-selmode="1" style="margin-bottom:8px">☑️ Sélectionner</button>'
+      + '<button class="sm" data-opdf="1" style="margin:0 0 8px 8px">📄 Exporter en PDF</button>'
       + '<div class="tot"><div><b>' + show(month(cm), "m1") + "</b><span>Ce mois</span>" + CL.trend(month(cm), month(pm)) + "</div>"
       + "<div><b>" + show(month(pm), "m2") + "</b><span>Mois dernier</span></div></div>"
       + '<div class="card">' + rows + "</div>"
@@ -98,6 +101,25 @@
     if (f) { flip[f.dataset.oflip] = !flip[f.dataset.oflip]; }
     if (c || f) { drawCmd(); }
   });
+  // ---- Export PDF de la liste des commandes
+  function pn(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+
+  function exportPdf() {
+    var list = CL.live("orders").sort(byDate).reverse(), r = CL.rateNow(), tot = 0;
+    var rows = list.map(function (o) {
+      var p = CL.orderUsd(o);
+      tot += p.total;
+      return [o.date, o.cl, o.ar, o.qty, (o.colorName || "") + (o.color ? " " + o.color.toUpperCase() : ""),
+        "$ " + pn(p.total), r ? pn(p.total * r) + " FC" : "-", o.status || STATUTS[0]];
+    });
+    CL.pdf("Commandes", ["Date", "Client", "Article", "Qté", "Couleur", "Total $", "Total FC", "Livraison"],
+      [24, 40, 60, 14, 40, 24, 36, 31], rows,
+      "TOTAL : $ " + pn(tot) + (r ? "  (" + pn(tot * r) + " FC)" : ""), "commandes.pdf");
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-opdf]")) { exportPdf(); }
+  });
+
   document.addEventListener("change", function (e) {
     var id = e.target.dataset && e.target.dataset.ost;
     if (id && S.orders[id]) {
@@ -124,6 +146,56 @@
       + (CL.rateNow() ? "" : '<p class="mut">Taux du jour non défini : les montants en FC ne sont pas convertis.</p>');
   }
 
+  // ---- Couleur du produit : sélecteur, nom le plus proche et code hexadécimal
+  var COLORS = [["Noir", "#000000"], ["Blanc", "#FFFFFF"], ["Gris", "#808080"], ["Gris clair", "#C0C0C0"],
+    ["Anthracite", "#383E42"], ["Rouge", "#FF0000"], ["Bordeaux", "#800020"], ["Rose", "#FFC0CB"],
+    ["Orange", "#FFA500"], ["Jaune", "#FFD700"], ["Beige", "#F5F5DC"], ["Crème", "#FFFDD0"], ["Ivoire", "#FFFFF0"],
+    ["Marron", "#8B4513"], ["Chocolat", "#4B2E1E"], ["Chêne", "#B5835A"], ["Noyer", "#5C4033"], ["Acajou", "#6F2F1D"],
+    ["Sable", "#C2B280"], ["Cuivre", "#B87333"], ["Or", "#D4AF37"], ["Vert", "#008000"], ["Vert olive", "#808000"],
+    ["Vert menthe", "#98FF98"], ["Kaki", "#BDB76B"], ["Turquoise", "#40E0D0"], ["Bleu ciel", "#87CEEB"],
+    ["Bleu", "#0000FF"], ["Bleu marine", "#000080"], ["Violet", "#800080"], ["Lavande", "#E6E6FA"]];
+  var colorSet = false, autoName = "";
+
+  function hexRgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+
+  function colorName(hex) {
+    var c = hexRgb(hex), best = COLORS[0], d = Infinity;
+    COLORS.forEach(function (k) {
+      var r = hexRgb(k[1]), s = Math.pow(r[0] - c[0], 2) + Math.pow(r[1] - c[1], 2) + Math.pow(r[2] - c[2], 2);
+      if (s < d) { d = s; best = k; }
+    });
+    return best[0];
+  }
+
+  function colorHtml(o) {
+    return '<label class="mut" style="display:block;margin-top:4px">🎨 Couleur du produit</label>'
+      + '<div class="g2"><input id="o-col" type="color" value="' + esc(o.color || "#8b4513") + '" style="height:44px;padding:4px">'
+      + '<input id="o-coln" placeholder="Nom de la couleur" value="' + esc(o.colorName || "") + '"></div>'
+      + '<p class="mut" id="o-colt"></p>';
+  }
+
+  function showColor() {
+    var hex = $("o-col").value;
+    $("o-colt").innerHTML = colorSet
+      ? '<span class="sw" style="background:' + hex + '"></span><b>' + esc($("o-coln").value.trim() || autoName)
+        + "</b> · " + hex.toUpperCase()
+      : "Touchez le carré pour choisir une couleur (facultatif).";
+  }
+
+  function initColor(o) {
+    colorSet = !!o.color;
+    autoName = colorName($("o-col").value);
+    $("o-col").oninput = function () {
+      var before = autoName;
+      colorSet = true;
+      autoName = colorName(this.value);
+      if (!$("o-coln").value.trim() || $("o-coln").value === before) { $("o-coln").value = autoName; }
+      showColor();
+    };
+    $("o-coln").oninput = showColor;
+    showColor();
+  }
+
   function drawNew() {
     var o = CL.orderEdit ? S.orders[CL.orderEdit] : null, today = new Date().toISOString().slice(0, 10);
     o = o || { qty: 1, date: today, ddate: today, status: STATUTS[0], cur: "usd", dcur: "usd" };
@@ -135,7 +207,8 @@
       + '<div class="g2"><input id="o-q" type="number" min="0" step="any" placeholder="Quantité" value="' + val(o.qty) + '">'
       + '<input id="o-d" type="date" value="' + val(o.date) + '"></div>'
       + '<div class="g2"><input id="o-p" type="number" min="0" step="any" placeholder="Prix unitaire" value="' + val(o.pu) + '">'
-      + '<select id="o-c">' + CURS + "</select></div></div>"
+      + '<select id="o-c">' + CURS + "</select></div>"
+      + colorHtml(o) + "</div>"
       + '<div class="box"><h3>🚚 Informations de la livraison</h3>'
       + '<input id="v-ad" placeholder="Adresse / lieu de livraison" value="' + val(o.ad) + '">'
       + '<div class="g2"><input id="v-dt" type="date" value="' + val(o.ddate) + '">'
@@ -151,6 +224,7 @@
       + '<button class="pri" id="o-save" style="width:100%">Enregistrer la commande</button>';
     $("o-c").value = o.cur || "usd";
     $("o-dc").value = o.dcur || "usd";
+    initColor(o);
     ["o-q", "o-p", "o-c", "o-t", "o-h", "o-a", "o-dc"].forEach(function (i) {
       $(i).oninput = $(i).onchange = summary;
     });
@@ -163,6 +237,8 @@
       it.ad = $("v-ad").value.trim(); it.ddate = $("v-dt").value; it.status = $("v-st").value;
       it.dr = $("v-lv").value.trim(); it.tel = $("v-tel").value.trim();
       it.tr = num("o-t"); it.ha = num("o-h"); it.ot = num("o-a"); it.dcur = $("o-dc").value;
+      it.color = colorSet ? $("o-col").value : "";
+      it.colorName = colorSet ? ($("o-coln").value.trim() || autoName) : "";
       it.by = CL.myName();
       CL.put("orders", it);
       CL.orderEdit = null;

@@ -12,7 +12,7 @@
   var $ = function (i) {
     return document.getElementById(i);
   };
-  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders"];
+  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders", "payments"];
   var S = {};
   var sb = supabase.createClient(CFG.url, CFG.key);
   var me = null;
@@ -30,6 +30,7 @@
     ["team", "👥"],
     ["set", "⚙️"],
     ["cmd", "🧾"],
+    ["pay", "💳"],
     ["dep", "💶 Dépenses"],
     ["ration", "🍽️ Ration"],
     ["liv", "🚚 Livraisons"],
@@ -881,7 +882,7 @@
   // ============================================================
   // Redessine tous les écrans à partir des données locales.
   function render() {
-    if (!isAdmin && (tab === "dep" || tab === "ration")) {
+    if (!isAdmin && (tab === "dep" || tab === "ration" || tab === "pay")) {
       tab = "home";
     }
     TABS.forEach(function (t) {
@@ -1026,19 +1027,13 @@
     var cl = $("c-list");
     var nw = cl.dataset.n !== String(ms.length);
     cl.innerHTML = ms.map(function (x) {
-      return '<div class="msg'
-          + (me && x.uid === me.id ? " me" : "")
-          + '"><small>'
-          + esc(x.by)
-          + ' · '
-          + new Date(x.updatedAt).toLocaleTimeString(
-            "fr-FR",
-            { hour: "2-digit", minute: "2-digit" }
-          )
-          + pend(x)
-          + '</small>'
-          + esc(x.text)
-          + '</div>';
+      var mine = me && x.uid === me.id;
+      var head = mine ? "" : (window.CL && CL.msgHead ? CL.msgHead(x) : '<div class="mhead"><span class="mname">' + esc(x.by) + "</span></div>");
+      var time = new Date(x.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      return '<div class="mrow' + (mine ? " me" : "") + (SEL["messages|" + x.id] ? " sel" : "")
+        + '" data-sel="messages|' + x.id + '"><div class="msg' + (mine ? " me" : "") + '">' + head
+        + '<div class="mtxt">' + esc(x.text) + '</div><small class="mmeta">'
+        + (x.edited ? "modifié · " : "") + time + pend(x) + "</small></div></div>";
     }).join("") || '<p class="mut">Aucun message.</p>';
     if (tab === "chat" && nw) {
       window.scrollTo(0, document.body.scrollHeight);
@@ -1055,7 +1050,10 @@
   }
   // Passerelle pour v3.js (tableau de bord, annonces, profil, équipe).
   window.CL = {
-    SEL: SEL, render: render, fmtFc: fmtFc, usdFmt: usdFmt, rateNow: rateNow, monthLabel: monthLabel,
+    SEL: SEL, render: render,
+    pdf: function (title, head, w, rows, foot, name) {
+      dl(makePdf(title, head, w, rows, foot), name);
+    }, fmtFc: fmtFc, usdFmt: usdFmt, rateNow: rateNow, monthLabel: monthLabel,
     orderEdit: null,
     S: S, sb: sb, put: put, live: live, esc: esc, newId: newId, myName: myName,
     thisMonth: thisMonth, monthShift: monthShift, monthTotal: monthTotal,

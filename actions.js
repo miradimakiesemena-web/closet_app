@@ -19,6 +19,13 @@
   // Champs proposés à la modification, par type d'élément.
   // [clé, libellé, type, options]
   var FORMS = {
+    messages: [["text", "Message", "textarea"]],
+    payments: [
+      ["amt", "Montant", "number"],
+      ["mode", "Mode", "select", ["Espèces", "Mobile Money", "Virement", "Carte"]],
+      ["date", "Date", "date"],
+      ["note", "Remarque", "text"]
+    ],
     expenses: [
       ["desc", "Description", "text"],
       ["cat", "Catégorie", "select", ["Ébénisterie", "Décoration intérieure", "Installation électrique", "Ration", "Autre"]],
@@ -45,6 +52,15 @@
       ["desc", "Description", "textarea"]
     ]
   };
+
+  // Messages : chacun ne modifie que les siens ; un admin peut supprimer ceux des autres.
+  function blocked(ks, action) {
+    return ks.some(function (k) {
+      if (k.indexOf("messages|") !== 0) { return false; }
+      var it = itemOf(k), own = it && it.uid === CL.me().id;
+      return action === "edit" ? !own : !(own || CL.admin());
+    });
+  }
 
   function keys() {
     return Object.keys(SEL).filter(function (k) { return SEL[k]; });
@@ -105,6 +121,7 @@
   // ---- Supprimer
   $("selDel").onclick = function () {
     var ks = keys();
+    if (blocked(ks, "del")) { alert("Vous ne pouvez supprimer que vos propres messages."); return; }
     if (!ks.length || !confirm("Supprimer " + ks.length + " élément(s) ?")) { return; }
     ks.forEach(function (k) {
       var it = itemOf(k);
@@ -118,6 +135,13 @@
 
   // ---- Copier : nouvelle ligne identique, datée d'aujourd'hui
   $("selCopy").onclick = function () {
+    // Messages : « Copier » place le texte dans le presse-papiers.
+    if (keys().every(function (k) { return k.indexOf("messages|") === 0; })) {
+      var txt = keys().map(function (k) { return itemOf(k).text; }).join("\n");
+      if (navigator.clipboard) { navigator.clipboard.writeText(txt); }
+      setMode(false);
+      return;
+    }
     var today = new Date().toISOString().slice(0, 10);
     keys().forEach(function (k) {
       var it = itemOf(k);
@@ -154,6 +178,7 @@
   $("selEdit").onclick = function () {
     var k = keys()[0], col = k.split("|")[0], it = itemOf(k);
     if (!it) { return; }
+    if (blocked([k], "edit")) { alert("Vous ne pouvez modifier que vos propres messages."); return; }
     if (col === "orders") {
       CL.orderEdit = it.id;
       setMode(false);
@@ -172,6 +197,7 @@
         var f = FORMS[col].filter(function (x) { return x[0] === el.dataset.f; })[0];
         it[f[0]] = f[2] === "number" ? parseFloat(el.value) || 0 : el.value.trim();
       });
+      if (col === "messages") { it.edited = true; }
       CL.put(col, it);
       closeSheet();
       setMode(false);

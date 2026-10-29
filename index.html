@@ -282,7 +282,7 @@
       .ib { position: relative; width: 42px; height: 42px; border-radius: 12px; font-size: 19px; padding: 0; flex: none; }
       .badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; border-radius: 99px; background: #ef4444; color: #fff; font-size: 11px; display: none; place-items: center; font-weight: 700; }
       #pbar { display: none; position: sticky; top: 0; z-index: 6; background: var(--bg); align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--bd); font-size: 18px; }
-      .back { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; padding: 0; }
+      .back { width: 50px; height: 50px; border-radius: 14px; padding: 0; display: grid; place-items: center; color: var(--ac); border: 2px solid var(--ac); background: var(--card); flex: none; }
       body[data-tab="home"] #pbar { display: none; }
       body:not([data-tab="home"]) #pbar { display: flex; }
       body:not([data-tab="home"]) #hd { display: none; }
@@ -331,12 +331,12 @@
       .sm { border-radius: 10px; padding: 6px 10px; font-size: 13px; }
       /* Chat façon WhatsApp */
       .msg { max-width: 80%; background: #1f2a30; border: 0; border-radius: 12px 12px 12px 3px; padding: 6px 10px; }
-      .msg.me { background: #005c4b; border-radius: 12px 12px 3px 12px; margin-left: auto; }
+      .msg.me { background: #1d6fe8; color: #fff; border-radius: 12px 12px 3px 12px; }
       .msg small { font-size: 11px; color: #9aa8ad; }
       .msg.me small { text-align: right; }
       .chatbar { background: var(--bg); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
       .chatbar input { border-radius: 99px; padding: 11px 16px; }
-      .chatbar button { background: #00a884; border-color: #00a884; border-radius: 50%; width: 46px; height: 46px; padding: 0; }
+      .chatbar button { background: #1d6fe8; border-color: #1d6fe8; color: #fff; border-radius: 50%; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; flex: none; }
           .curbar { display: flex; gap: 8px; align-items: center; margin: 10px 0 4px; }
       .curhint { margin: 0 0 10px; font-size: 12px; }
       .amt { background: none; border: 0; padding: 0; color: var(--tx); font: inherit; font-weight: 700; text-decoration: underline dotted; }
@@ -347,7 +347,31 @@
       #selbar span { flex: 1 0 100%; font-weight: 700; }
       #selbar button { flex: 1; }
       #selbar button:disabled { opacity: .4; }
+          /* ===== v3.1 : effets, mode éclairé, chat, couleurs ===== */
+      .sc, .tile, #p-home .box { transition: transform .18s ease, box-shadow .18s ease; }
+      .sc:hover, .sc:active, .tile:hover, .tile:active { transform: translateY(-4px) scale(1.04); box-shadow: 0 12px 26px rgba(0, 0, 0, .4); }
+      #p-home .box:hover, #p-home .box:active { transform: translateY(-2px) scale(1.015); box-shadow: 0 8px 20px rgba(0, 0, 0, .3); }
+      #hav { border-radius: 50%; overflow: hidden; padding: 0; border: 0; }
+      .clk, .mhead { cursor: pointer; }
+      .mrow { display: flex; gap: 8px; align-items: flex-end; margin: 5px 0; padding: 2px 4px; border-radius: 12px; }
+      .mrow.me { justify-content: flex-end; }
+      .mrow.sel { background: color-mix(in srgb, var(--ac) 22%, transparent); }
+      .mhead { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+      .mname { font-size: 12.5px; font-weight: 700; color: #7fb0ff; }
+      .mtxt { white-space: pre-wrap; word-break: break-word; }
+      .mmeta { display: block; text-align: right; font-size: 11px; opacity: .75; margin-top: 2px; }
+      .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--bd); vertical-align: -2px; margin-right: 6px; }
+      :root[data-theme="light"] { --bg: #eef2f9; --card: #ffffff; --tx: #10203a; --mut: #5b6b85; --bd: #d9e2f1; --ac2: #e3ecff; --ok: #16a34a; --warn: #c27a10; color-scheme: light; }
+      :root[data-theme="light"] .hello { background: linear-gradient(135deg, #dbe8ff, var(--card)); }
+      :root[data-theme="light"] .pav { background: #dfe6f1; color: var(--tx); }
+      :root[data-theme="light"] .role { background: #dbe8ff; color: #1d4ed8; }
+      :root[data-theme="light"] .msg { background: #e6ebf3; color: var(--tx); }
+      :root[data-theme="light"] .msg.me { background: #1d6fe8; color: #fff; }
+      :root[data-theme="light"] .mname { color: #1d4ed8; }
+      :root[data-theme="light"] .tr.bad { color: #dc2626; }
+      :root[data-theme="light"] .shade { background: rgba(0, 0, 0, .35); }
     </style>
+  <script>try{var t=localStorage.getItem("at-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
   </head>
   <body>
     <!-- Écran de connexion -->
@@ -367,11 +391,12 @@
       <header id="hd">
         <div class="logo">🪚</div>
         <div class="brand"><b>closet</b><span class="ver">v3.0</span><small>Ébénisterie · Déco · Électricité</small></div>
+        <button class="ib" id="hav" aria-label="Mon profil"></button>
         <button class="ib" id="bBell" aria-label="Notifications">🔔<span class="badge" id="nb"></span></button>
         <button class="ib" id="bSet" aria-label="Paramètres">⚙️</button>
         <span id="who" hidden></span>
       </header>
-      <div id="pbar"><button class="back" id="pback" aria-label="Retour">←</button><b id="ptitle"></b></div>
+      <div id="pbar"><button class="back" id="pback" aria-label="Retour"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg></button><b id="ptitle"></b></div>
       <nav id="nav"></nav>
       <main>
         <!-- Dépenses (réservé aux administrateurs) -->
@@ -503,12 +528,14 @@
         <section id="p-set" class="hide"><div id="setBody"></div><button class="sm" id="lo" style="width:100%">Se déconnecter</button></section>
         <section id="p-cmd" class="hide"><div id="cmdBody"></div></section>
         <section id="p-cnew" class="hide"><div id="cnewBody"></div></section>
+        <!-- Paiement (administrateurs) -->
+        <section id="p-pay" class="hide"><div id="payForm"></div><div id="payBal"></div><div id="payList"></div></section>
         <!-- Chat d’équipe -->
         <section id="p-chat" class="hide">
           <div id="c-list"></div>
           <div class="chatbar">
             <input id="c-in" placeholder="Message à l’équipe…">
-            <button class="pri" id="c-send">Envoyer</button>
+            <button class="pri" id="c-send" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2.5 20.5 22 12 2.5 3.5 2.5 10l13 2-13 2z"/></svg></button>
           </div>
         </section>
       </main>
@@ -537,5 +564,6 @@
     <script src="v3.js"></script>
     <script src="actions.js"></script>
     <script src="orders.js"></script>
+    <script src="payments.js"></script>
   </body>
 </html>

@@ -14,7 +14,7 @@
   var TITLES = {
     dep: "💶 Dépenses", ration: "🍽️ Ration", liv: "🚚 Livraisons", note: "📝 Notes",
     img: "🗂️ Catalogue", chat: "💬 Chat d’équipe", ann: "📢 Annonces", team: "👥 Équipe",
-    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande"
+    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande", pay: "💳 Paiement"
   };
   var lastTab = null;   // dernier onglet affiché (évite de redessiner les formulaires)
   var editId = null;    // annonce en cours de modification
@@ -285,6 +285,7 @@
       + '<textarea id="pbio" rows="3" maxlength="160" placeholder="Bio (160 caractères maximum)"></textarea>'
       + '<div class="mut" id="pc" style="margin-bottom:8px"></div><button class="pri" id="ps">Enregistrer le profil</button>'
       + '<p class="mut" id="pmsg"></p></details>'
+      + '<div class="box"><h3>🎨 Apparence</h3><div class="curbar" style="margin:0"><button class="sm" data-theme="dark">🌙 Sombre</button><button class="sm" data-theme="light">☀️ Éclairé</button></div></div>'
       + '<div class="box"><h3>💱 Taux du jour</h3><p class="mut">Combien de FC vaut 1 $ aujourd’hui.'
       + (admin ? "" : " Seul un administrateur peut le modifier.") + "</p>"
       + '<div style="display:flex;gap:8px;align-items:center"><span style="white-space:nowrap">1 $ =</span>'
@@ -345,8 +346,8 @@
     }
     $("teamList").innerHTML = list.map(function (m) {
       var n = m.pseudo || m.name || "Sans nom";
-      return '<div class="box" style="display:flex;gap:12px;align-items:center">' + avatar(m.avatar_path, n, 52)
-        + '<div style="min-width:0"><b>' + esc(n) + '</b><span class="role">' + (m.role === "admin" ? "Admin" : "Employé")
+      return '<div class="box" style="display:flex;gap:12px;align-items:center"><span class="clk" data-user="' + esc(m.id) + '">' + avatar(m.avatar_path, n, 52) + "</span>"
+        + '<div style="min-width:0"><b class="clk" data-user="' + esc(m.id) + '">' + esc(n) + '</b><span class="role">' + (m.role === "admin" ? "Admin" : "Technicien")
         + '</span><div class="mut">' + (m.phone ? '<a href="tel:' + esc(m.phone) + '">' + esc(m.phone) + "</a>" : "Téléphone non renseigné")
         + '</div><div class="mut">' + esc(m.bio || "") + "</div></div></div>";
     }).join("") || '<p class="mut">Aucun membre à afficher.</p>';
@@ -356,7 +357,7 @@
   // Services (toutes les sections) et navigation
   // ============================================================
   function drawServices() {
-    var T = [["dep", "💶", "Dépenses", "#ef4444", 1], ["ration", "🍽️", "Ration", "#f59e0b", 1],
+    var T = [["dep", "💶", "Dépenses", "#ef4444", 1], ["ration", "🍽️", "Ration", "#f59e0b", 1], ["pay", "💳", "Paiement", "#10b981", 1],
       ["cmd", "🧾", "Commandes", "#3b82f6"], ["liv", "🚚", "Livraisons", "#22c55e"],
       ["img", "🗂️", "Catalogue", "#a855f7"], ["note", "📝", "Notes", "#14b8a6"],
       ["chat", "💬", "Chat", "#06b6d4"], ["ann", "📢", "Annonces", "#f43f5e"],
@@ -385,10 +386,12 @@
     document.body.dataset.tab = t;
     $("ptitle").textContent = TITLES[t] || "";
     drawBadge();
+    drawHeaderAvatar();
+    preloadTeam();
     if (t === "home") {
       var n = CL.myName();
       $("hi").textContent = "Bonjour" + (n && n !== "Anonyme" ? " " + n : "") + " 👋";
-      $("rl").textContent = CL.admin() ? "Administrateur" : "Employé";
+      $("rl").textContent = CL.admin() ? "Administrateur" : "Technicien";
       $("bRate").innerHTML = rate() ? "💱 Taux du jour : <b>1 $ = " + rate().toLocaleString("fr-FR") + " FC</b>" : "💱 Définir le taux du jour";
       $("stats").innerHTML = cardsHtml();
       $("act").innerHTML = recent(false, 5).map(function (e) { return itemRow(e); }).join("")
@@ -398,12 +401,85 @@
         + '<button class="tile" data-go="team" style="--c:#8b5cf6"><i>👥</i>Équipe</button>';
     }
     if (t === "ann") { if (changed) { drawAnnForm(); } drawAnnList(); }
-    if (changed && t === "set") { drawSettings(); loadProfile(); }
+    if (changed && t === "set") { drawSettings(); loadProfile(); markTheme(); }
     if (changed && t === "team") { drawTeam(); }
     if (changed && t === "svc") { drawServices(); }
   };
 
   CL.trend = trend;
   CL.monthOf = monthOf;
+
+  // ============================================================
+  // Mode sombre / éclairé
+  // ============================================================
+  function markTheme() {
+    var cur = document.documentElement.dataset.theme || "dark";
+    [].forEach.call(document.querySelectorAll("button[data-theme]"), function (b) {
+      b.className = b.dataset.theme === cur ? "sm act" : "sm";
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-theme]");
+    if (!b) { return; }
+    document.documentElement.dataset.theme = b.dataset.theme;
+    localStorage.setItem("at-theme", b.dataset.theme);
+    document.querySelector('meta[name="theme-color"]').content = b.dataset.theme === "light" ? "#eef2f9" : "#000000";
+    markTheme();
+  });
+
+  // ============================================================
+  // Photo de profil dans l'en-tête, profils cliquables (équipe et chat)
+  // ============================================================
+  var teamLoaded = false;
+
+  function drawHeaderAvatar() {
+    var p = cached("at-profile") || {};
+    $("hav").innerHTML = avatar(p.avatar_path, p.pseudo || p.name || CL.myName(), 42);
+  }
+  $("hav").onclick = function () { CL.go("set"); };
+
+  function member(uid, name) {
+    var L = cached("at-team") || [];
+    return L.filter(function (m) { return m.id === uid; })[0]
+      || L.filter(function (m) { return (m.pseudo || m.name) === name; })[0] || null;
+  }
+
+  // Charge une fois la liste de l'équipe (photos du chat).
+  async function preloadTeam() {
+    if (teamLoaded || !CL.me() || !navigator.onLine) { return; }
+    teamLoaded = true;
+    var r = await sb.from("profiles").select("id,name,pseudo,phone,bio,avatar_path,role");
+    if (r.data) {
+      localStorage.setItem("at-team", JSON.stringify(r.data));
+      if (CL.tab() === "chat") { CL.render(); }
+    }
+  }
+
+  // En-tête d'un message reçu : photo + nom cliquables.
+  CL.msgHead = function (x) {
+    var m = member(x.uid, x.by), n = x.by || "?";
+    return '<div class="mhead" data-user="' + esc(x.uid || "") + '" data-uname="' + esc(n) + '">'
+      + avatar(m && m.avatar_path, n, 22) + '<span class="mname">' + esc(n) + "</span></div>";
+  };
+
+  // Fiche d'un membre.
+  function openUser(uid, name) {
+    var m = member(uid, name) || { name: name };
+    var n = m.pseudo || m.name || name || "Utilisateur";
+    $("sheet").innerHTML = '<h2>Profil<button class="sm" id="xu">Fermer</button></h2><div style="text-align:center">'
+      + avatar(m.avatar_path, n, 96) + '<h3 style="margin:10px 0 4px">' + esc(n) + '</h3><span class="role" style="margin:0">'
+      + (m.role === "admin" ? "Administrateur" : "Technicien") + "</span></div>"
+      + '<div class="box" style="margin-top:14px"><div class="row"><span>📞 Téléphone</span><span>'
+      + (m.phone ? '<a href="tel:' + esc(m.phone) + '">' + esc(m.phone) + "</a>" : "Non renseigné")
+      + '</span></div><div class="row"><span>📝 Bio</span><span style="text-align:right">' + esc(m.bio || "—") + "</span></div></div>";
+    $("sheet").style.display = $("shade").style.display = "block";
+    $("xu").onclick = $("shade").onclick = function () { $("sheet").style.display = $("shade").style.display = "none"; };
+  }
+  document.addEventListener("click", function (e) {
+    var u = e.target.closest("[data-user]");
+    if (!u || document.body.dataset.sel === "1") { return; }
+    openUser(u.dataset.user, u.dataset.uname || u.textContent.trim());
+  });
+
   CL.onRender();
 })();
