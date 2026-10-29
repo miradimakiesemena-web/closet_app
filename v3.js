@@ -14,7 +14,7 @@
   var TITLES = {
     dep: "💶 Dépenses", ration: "🍽️ Ration", liv: "🚚 Livraisons", note: "📝 Notes",
     img: "🗂️ Catalogue", chat: "💬 Chat d’équipe", ann: "📢 Annonces", team: "👥 Équipe",
-    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes"
+    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande"
   };
   var lastTab = null;   // dernier onglet affiché (évite de redessiner les formulaires)
   var editId = null;    // annonce en cours de modification
@@ -78,8 +78,14 @@
       h += card("🍽️", "Ration du mois", "#f59e0b", b[0], b[1],
         trend(CL.monthTotal(ra, cm), CL.monthTotal(ra, pm), 1), "ration");
     }
-    h += card("🧾", "Commandes", "#3b82f6", plural(od.length, "commande", "commandes"),
-      "Page détaillée : étape 3", trend(countMonth(od, cm), countMonth(od, pm)), "cmd");
+    var ot = function (m) {
+      return od.filter(function (x) { return monthOf(x) === m; }).reduce(function (s, x) {
+        return s + (CL.orderUsd ? CL.orderUsd(x).total : 0);
+      }, 0);
+    };
+    b = both("usd", ot(cm));
+    h += card("🧾", "Commandes du mois", "#3b82f6", b[0],
+      b[1] + " · " + plural(countMonth(od, cm), "commande", "commandes"), trend(ot(cm), ot(pm)), "cmd");
     var open = dl.filter(function (x) { return x.status !== "Livrée"; }).length;
     var done = dl.filter(function (x) { return x.status === "Livrée" && monthOf(x) === cm; }).length;
     h += card("🚚", "Livraisons", "#22c55e", open + " en cours", plural(done, "livrée", "livrées") + " ce mois",
@@ -397,5 +403,7 @@
     if (changed && t === "svc") { drawServices(); }
   };
 
+  CL.trend = trend;
+  CL.monthOf = monthOf;
   CL.onRender();
 })();

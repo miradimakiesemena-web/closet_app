@@ -24,6 +24,7 @@
   var STAT = ["Commandée", "En transit", "Livrée", "Problème"];
   var TABS = [
     ["home", "🏠"],
+    ["cnew", "➕"],
     ["svc", "Services"],
     ["ann", "📢"],
     ["team", "👥"],
@@ -80,6 +81,18 @@
     Object.assign(VIEW, JSON.parse(localStorage.getItem("at-cur")) || {});
   } catch (e) {
     // réglages d’affichage par défaut
+  }
+
+  // Lignes sélectionnées (voir actions.js) : { "collection|id": true }
+  var SEL = {};
+  function selAttr(c, id) {
+    return ' data-sel="' + c + "|" + id + '"';
+  }
+  function selCls(c, id) {
+    return SEL[c + "|" + id] ? " sel" : "";
+  }
+  function selAll(c, id) {
+    return (SEL[c + "|" + id] ? ' class="sel"' : "") + selAttr(c, id);
   }
 
   // Taux du jour : combien de FC valent 1 $ (0 si non défini).
@@ -909,7 +922,8 @@
     $("r-list").innerHTML = rationList.length ? rationList.sort(function (a, b) {
       return (b.date || "").localeCompare(a.date || "");
     }).map(function (x) {
-      return '<div class="row"><div><b>' + esc(x.desc) + "</b>" + pend(x)
+      return '<div class="row' + selCls("expenses", x.id) + '"' + selAttr("expenses", x.id)
+        + '><div><b>' + esc(x.desc) + "</b>" + pend(x)
         + '<div class="mut">' + esc(x.date) + " · " + x.qty + " × " + eur(x.pu) + " · " + esc(x.by) + "</div></div>"
         + '<div style="text-align:right"><button class="amt" data-flip="' + x.id + '">'
         + eurRow(x.qty * x.pu, x.id) + '</button><br><button data-del="expenses|'
@@ -925,7 +939,7 @@
       return s + x.qty * x.pu;
     }, 0);
     $("d-list").innerHTML = sh.length ? sh.map(function (x) {
-      return '<div class="row"><div><b>'
+      return '<div class="row' + selCls("expenses", x.id) + '"' + selAttr("expenses", x.id) + '><div><b>'
           + esc(x.desc)
           + '</b>'
           + pend(x)
@@ -956,7 +970,7 @@
           + '<th>Chantier</th><th>Statut</th><th>Remarque</th><th></th>'
           + '</tr></thead><tbody>'
         + ds.map(function (x) {
-      return '<tr><td>'
+      return '<tr' + selAll("deliveries", x.id) + '><td>'
           + esc(x.date)
           + '</td><td>'
           + esc(x.sup)
@@ -980,7 +994,7 @@
       return b.updatedAt - a.updatedAt;
     });
     $("n-list").innerHTML = ns.length ? ns.map(function (x) {
-      return '<div class="card"><b>'
+      return '<div class="card' + selCls("notes", x.id) + '"' + selAttr("notes", x.id) + '><b>'
           + esc(x.title)
           + '</b>'
           + pend(x)
@@ -998,7 +1012,8 @@
       return b.updatedAt - a.updatedAt;
     });
     $("i-list").innerHTML = is.length ? is.map(function (x) {
-      return '<div class="card" style="padding:6px"><img src="' + esc(imageUrl(x))
+      return '<div class="card' + selCls("images", x.id) + '" style="padding:6px"' + selAttr("images", x.id)
+        + '><img src="' + esc(imageUrl(x))
         + '" alt="' + esc(x.cap) + '" loading="lazy">'
         + '<div style="margin-top:6px"><b>' + esc(x.cap) + "</b>" + pend(x)
         + (x.price ? '<div><button class="amt" data-flip="p' + x.id + '"><b>' + priceFmt(x.price, x.id) + "</b></button></div>" : "")
@@ -1040,6 +1055,8 @@
   }
   // Passerelle pour v3.js (tableau de bord, annonces, profil, équipe).
   window.CL = {
+    SEL: SEL, render: render, fmtFc: fmtFc, usdFmt: usdFmt, rateNow: rateNow, monthLabel: monthLabel,
+    orderEdit: null,
     S: S, sb: sb, put: put, live: live, esc: esc, newId: newId, myName: myName,
     thisMonth: thisMonth, monthShift: monthShift, monthTotal: monthTotal,
     me: function () { return me; },

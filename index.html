@@ -340,6 +340,13 @@
           .curbar { display: flex; gap: 8px; align-items: center; margin: 10px 0 4px; }
       .curhint { margin: 0 0 10px; font-size: 12px; }
       .amt { background: none; border: 0; padding: 0; color: var(--tx); font: inherit; font-weight: 700; text-decoration: underline dotted; }
+          /* Sélection de lignes */
+      .sel { background: #10264d !important; outline: 2px solid var(--ac); outline-offset: -2px; border-radius: 12px; }
+      body[data-sel="1"] [data-sel] { cursor: pointer; }
+      #selbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--card); border-top: 1px solid var(--ac); padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); gap: 6px; align-items: center; flex-wrap: wrap; }
+      #selbar span { flex: 1 0 100%; font-weight: 700; }
+      #selbar button { flex: 1; }
+      #selbar button:disabled { opacity: .4; }
     </style>
   </head>
   <body>
@@ -369,6 +376,7 @@
       <main>
         <!-- Dépenses (réservé aux administrateurs) -->
         <section id="p-dep">
+          <button class="sm" data-selmode="1" style="margin:6px 0">☑️ Sélectionner</button>
           <div class="curbar"><span class="mut">Afficher en :</span><button data-cur="dep:fc">FC</button><button data-cur="dep:usd">$</button></div>
           <p class="mut curhint"></p>
           <div class="tot" id="tot"></div>
@@ -407,6 +415,7 @@
         </section>
         <!-- Ration (réservé aux administrateurs) -->
         <section id="p-ration" class="hide">
+          <button class="sm" data-selmode="1" style="margin:6px 0">☑️ Sélectionner</button>
           <div class="curbar"><span class="mut">Afficher en :</span><button data-cur="ration:fc">FC</button><button data-cur="ration:usd">$</button></div>
           <p class="mut curhint"></p>
           <div class="card">
@@ -429,6 +438,7 @@
         </section>
         <!-- Livraisons -->
         <section id="p-liv" class="hide">
+          <button class="sm" data-selmode="1" style="margin:6px 0">☑️ Sélectionner</button>
           <div class="card">
             <div class="grid">
               <input id="l-date" type="date">
@@ -445,6 +455,7 @@
         </section>
         <!-- Bloc-notes -->
         <section id="p-note" class="hide">
+          <button class="sm" data-selmode="1" style="margin:6px 0">☑️ Sélectionner</button>
           <div class="card">
             <input id="n-t" placeholder="Titre" style="margin-bottom:8px">
             <textarea id="n-b" rows="4" placeholder="Mesures, idées, rappels…"></textarea>
@@ -454,6 +465,7 @@
         </section>
         <!-- Catalogue -->
         <section id="p-img" class="hide">
+          <button class="sm" data-selmode="1" style="margin:6px 0">☑️ Sélectionner</button>
           <div class="curbar"><span class="mut">Afficher en :</span><button data-cur="img:usd">$</button><button data-cur="img:fc">FC</button></div>
           <p class="mut curhint"></p>
           <div class="card">
@@ -489,7 +501,8 @@
         <section id="p-ann" class="hide"><div id="annForm"></div><div id="al"></div></section>
         <section id="p-team" class="hide"><div id="teamList"></div></section>
         <section id="p-set" class="hide"><div id="setBody"></div><button class="sm" id="lo" style="width:100%">Se déconnecter</button></section>
-        <section id="p-cmd" class="hide"><div class="box"><h3>🧾 Commandes</h3><p class="mut">La page des commandes (avec grilles de livraison et de coût) arrive à l’étape 3.</p></div></section>
+        <section id="p-cmd" class="hide"><div id="cmdBody"></div></section>
+        <section id="p-cnew" class="hide"><div id="cnewBody"></div></section>
         <!-- Chat d’équipe -->
         <section id="p-chat" class="hide">
           <div id="c-list"></div>
@@ -499,10 +512,17 @@
           </div>
         </section>
       </main>
+      <div id="selbar">
+        <span id="selcount"></span>
+        <button class="sm" id="selEdit">✏️ Modifier</button>
+        <button class="sm" id="selCopy">📋 Copier</button>
+        <button class="sm" id="selDel">🗑️ Supprimer</button>
+        <button class="sm" id="selCancel">✕</button>
+      </div>
       <footer id="bnav">
         <button class="home" data-go="home"><span class="hi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></span>Accueil</button>
         <button data-go="svc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Services</button>
-        <button class="plus" data-go="cmd"><span class="pb">+</span></button>
+        <button class="plus" data-go="cnew"><span class="pb">+</span></button>
         <button data-go="cmd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Commandes</button>
         <button data-go="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
       </footer>
@@ -515,5 +535,7 @@
     <script src="config.js"></script>
     <script src="app.js"></script>
     <script src="v3.js"></script>
+    <script src="actions.js"></script>
+    <script src="orders.js"></script>
   </body>
 </html>
