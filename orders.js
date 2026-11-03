@@ -50,6 +50,12 @@
   // ============================================================
   // Page Commandes : bilan, liste sélectionnable, grille des livraisons
   // ============================================================
+  // Dernières mesures par photo liées à la commande (module « Mesures »).
+  function measLine(o) {
+    var m = CL.measuresOf ? CL.measuresOf(o.id) : null;
+    return m ? '<div class="mut">📐 ' + esc(m.list.map(function (x) { return x.nom + " " + x.valeur + " " + m.unite; }).join(" · ")) + "</div>" : "";
+  }
+
   function drawCmd() {
     var list = CL.live("orders").sort(byDate);
     var cm = CL.thisMonth(), pm = CL.monthShift(cm, -1), r = CL.rateNow();
@@ -64,6 +70,7 @@
         + '<div class="mut">' + esc(o.cl) + " · " + o.qty + " × " + price(o) + " · " + esc(o.date) + "</div>"
         + (o.color ? '<div class="mut"><span class="sw" style="background:' + esc(o.color) + '"></span>'
           + esc(o.colorName || "") + " · " + esc(o.color.toUpperCase()) + "</div>" : "")
+        + measLine(o)
         + '<div class="mut">🚚 ' + esc(o.status || STATUTS[0]) + (o.ad ? " · " + esc(o.ad) : "") + "</div></div>"
         + '<div style="text-align:right"><button class="amt" data-oflip="' + o.id + '">' + show(p.total, o.id)
         + '</button><div class="mut">dont livraison ' + show(p.deliv, "d" + o.id) + "</div></div></div>";

@@ -1,5 +1,5 @@
 // Service worker : met en cache l’application pour le mode hors ligne.
-var C = "closet-v3-1"; // changer ce numéro force la mise à jour du cache
+var C = "closet-v3-2"; // changer ce numéro force la mise à jour du cache
 var F = [
   "./",
   "index.html",
@@ -9,6 +9,8 @@ var F = [
   "actions.js",
   "orders.js",
   "payments.js",
+  "mesure-photo.js",
+  "mesures.js",
   "manifest.json",
   "icon.svg",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",

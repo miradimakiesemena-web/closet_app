@@ -14,7 +14,7 @@
   var TITLES = {
     dep: "💶 Dépenses", ration: "🍽️ Ration", liv: "🚚 Livraisons", note: "📝 Notes",
     img: "🗂️ Catalogue", chat: "💬 Chat d’équipe", ann: "📢 Annonces", team: "👥 Équipe",
-    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande", pay: "💳 Paiement"
+    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande", pay: "💳 Paiement", mes: "📐 Mesures"
   };
   var lastTab = null;   // dernier onglet affiché (évite de redessiner les formulaires)
   var editId = null;    // annonce en cours de modification
@@ -359,7 +359,7 @@
   function drawServices() {
     var T = [["dep", "💶", "Dépenses", "#ef4444", 1], ["ration", "🍽️", "Ration", "#f59e0b", 1], ["pay", "💳", "Paiement", "#10b981", 1],
       ["cmd", "🧾", "Commandes", "#3b82f6"], ["liv", "🚚", "Livraisons", "#22c55e"],
-      ["img", "🗂️", "Catalogue", "#a855f7"], ["note", "📝", "Notes", "#14b8a6"],
+      ["img", "🗂️", "Catalogue", "#a855f7"], ["note", "📝", "Notes", "#14b8a6"], ["mes", "📐", "Mesures", "#0ea5e9"],
       ["chat", "💬", "Chat", "#06b6d4"], ["ann", "📢", "Annonces", "#f43f5e"],
       ["team", "👥", "Équipe", "#8b5cf6"], ["set", "⚙️", "Paramètres", "#94a3b8"]];
     $("svcTiles").innerHTML = T.filter(function (t) { return !t[4] || CL.admin(); }).map(function (t) {
@@ -398,7 +398,8 @@
         || '<p class="mut">Aucune activité pour l’instant.</p>';
       drawAnnHome();
       $("oth").innerHTML = '<button class="tile" data-go="ann" style="--c:#f43f5e"><i>📢</i>Annonces</button>'
-        + '<button class="tile" data-go="team" style="--c:#8b5cf6"><i>👥</i>Équipe</button>';
+        + '<button class="tile" data-go="team" style="--c:#8b5cf6"><i>👥</i>Équipe</button>'
+        + '<button class="tile" data-go="mes" style="--c:#0ea5e9"><i>📐</i>Mesures</button>';
     }
     if (t === "ann") { if (changed) { drawAnnForm(); } drawAnnList(); }
     if (changed && t === "set") { drawSettings(); loadProfile(); markTheme(); }

@@ -36,6 +36,12 @@ Nouveau design branché sur vos données : tableau de bord, annonces, profil, é
 - Services > Paiement (administrateurs) : acomptes, soldes et reste à encaisser par commande (`payments.js`).
 - Mise à jour : lancer `migration-v3.1.sql` dans Supabase, puis remplacer les fichiers sur GitHub (ajouter `payments.js`).
 
+## Mesures par photo (module <mesure-photo>)
+- `mesure-photo.js` : le composant autonome (calibration avec carte bancaire ou feuille A4, puis deux points par mesure).
+- `mesures.js` : la page Mesures de l’application (Services > Mesures) : enregistre les mesures et la photo annotée, éventuellement rattachées à une commande, visibles sur la page Commandes.
+- Pas de nouvelle commande SQL : les photos utilisent le stockage « catalogue » existant.
+- Mise à jour : ajouter `mesure-photo.js` et `mesures.js`, remplacer les autres fichiers.
+
 ## Droits
 | Section | Administrateur | Employé |
 |---|---|---|

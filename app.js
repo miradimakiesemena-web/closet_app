@@ -12,7 +12,7 @@
   var $ = function (i) {
     return document.getElementById(i);
   };
-  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders", "payments"];
+  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders", "payments", "measures"];
   var S = {};
   var sb = supabase.createClient(CFG.url, CFG.key);
   var me = null;
@@ -31,6 +31,7 @@
     ["set", "⚙️"],
     ["cmd", "🧾"],
     ["pay", "💳"],
+    ["mes", "📐"],
     ["dep", "💶 Dépenses"],
     ["ration", "🍽️ Ration"],
     ["liv", "🚚 Livraisons"],
@@ -600,22 +601,25 @@
   // Envoie vers Supabase Storage les images en attente, puis retire leur copie locale lourde.
   // Si l’envoi échoue, l’image reste dans la base (ancien fonctionnement) : rien n’est perdu.
   async function uploadPendingImages() {
-    for (var k in S.images) {
-      var it = S.images[k];
-      if (!it.pending || !it.src) {
-        continue;
-      }
-      try {
-        var blob = await (await fetch(it.src)).blob();
-        var path = it.id + (blob.type === "image/webp" ? ".webp" : ".jpg");
-        var up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type });
-        if (!up.error || /exists|duplicate/i.test(up.error.message || "")) {
-          it.path = path;
-          delete it.src;
-          save();
+    var cols = ["images", "measures"];   // photos du catalogue et photos annotées des mesures
+    for (var ci = 0; ci < cols.length; ci++) {
+      for (var k in S[cols[ci]]) {
+        var it = S[cols[ci]][k];
+        if (!it.pending || !it.src) {
+          continue;
         }
-      } catch (e) {
-        // envoi reporté à la prochaine synchronisation
+        try {
+          var blob = await (await fetch(it.src)).blob();
+          var path = it.id + (blob.type === "image/webp" ? ".webp" : ".jpg");
+          var up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type });
+          if (!up.error || /exists|duplicate/i.test(up.error.message || "")) {
+            it.path = path;
+            delete it.src;
+            save();
+          }
+        } catch (e) {
+          // envoi reporté à la prochaine synchronisation
+        }
       }
     }
   }
@@ -1051,6 +1055,7 @@
   // Passerelle pour v3.js (tableau de bord, annonces, profil, équipe).
   window.CL = {
     SEL: SEL, render: render,
+    imageUrl: imageUrl,
     pdf: function (title, head, w, rows, foot, name) {
       dl(makePdf(title, head, w, rows, foot), name);
     }, fmtFc: fmtFc, usdFmt: usdFmt, rateNow: rateNow, monthLabel: monthLabel,

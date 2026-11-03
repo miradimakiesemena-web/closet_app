@@ -19,6 +19,7 @@
   // Champs proposés à la modification, par type d'élément.
   // [clé, libellé, type, options]
   var FORMS = {
+    measures: [["label", "Intitulé", "text"]],
     messages: [["text", "Message", "textarea"]],
     payments: [
       ["amt", "Montant", "number"],

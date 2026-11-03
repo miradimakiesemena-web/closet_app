@@ -347,7 +347,10 @@
       #selbar span { flex: 1 0 100%; font-weight: 700; }
       #selbar button { flex: 1; }
       #selbar button:disabled { opacity: .4; }
-          /* ===== v3.1 : effets, mode éclairé, chat, couleurs ===== */
+          /* ===== Module de mesure par photo : couleurs de l’application ===== */
+      mesure-photo { --mp-accent: var(--ac); --mp-bg: var(--card); --mp-fg: var(--tx); --mp-border: var(--bd); --mp-radius: 12px; }
+      .mthumb { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; }
+      /* ===== v3.1 : effets, mode éclairé, chat, couleurs ===== */
       .sc, .tile, #p-home .box { transition: transform .18s ease, box-shadow .18s ease; }
       .sc:hover, .sc:active, .tile:hover, .tile:active { transform: translateY(-4px) scale(1.04); box-shadow: 0 12px 26px rgba(0, 0, 0, .4); }
       #p-home .box:hover, #p-home .box:active { transform: translateY(-2px) scale(1.015); box-shadow: 0 8px 20px rgba(0, 0, 0, .3); }
@@ -530,6 +533,24 @@
         <section id="p-cnew" class="hide"><div id="cnewBody"></div></section>
         <!-- Paiement (administrateurs) -->
         <section id="p-pay" class="hide"><div id="payForm"></div><div id="payBal"></div><div id="payList"></div></section>
+        <!-- Mesures par photo -->
+        <section id="p-mes" class="hide">
+          <div class="box">
+            <h3>📐 Prendre des mesures</h3>
+            <mesure-photo id="mpEl" unite="cm"></mesure-photo>
+          </div>
+          <div class="box hide" id="mesDone">
+            <h3>✅ Mesures validées</h3>
+            <img id="mesImg" alt="Photo annotée" style="width:100%;border-radius:12px">
+            <p id="mesTxt" style="margin:8px 0"></p>
+            <select id="mes-o"></select>
+            <input id="mes-l" placeholder="Intitulé (ex. Chambre parents, mur nord)">
+            <button class="pri" id="mes-save" style="width:100%">Enregistrer ces mesures</button>
+            <button class="sm" id="mes-no" style="width:100%;margin-top:8px">Annuler</button>
+          </div>
+          <button class="sm" data-selmode="1" style="margin-bottom:8px">☑️ Sélectionner</button>
+          <div class="card" id="mesList"></div>
+        </section>
         <!-- Chat d’équipe -->
         <section id="p-chat" class="hide">
           <div id="c-list"></div>
@@ -563,7 +584,9 @@
     <script src="app.js"></script>
     <script src="v3.js"></script>
     <script src="actions.js"></script>
+    <script type="module" src="mesure-photo.js"></script>
     <script src="orders.js"></script>
     <script src="payments.js"></script>
+    <script src="mesures.js"></script>
   </body>
 </html>
