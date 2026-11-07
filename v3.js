@@ -294,7 +294,7 @@
       + (admin ? '<button class="pri" id="rs" style="margin-top:10px">Enregistrer le taux</button>' : "") + "</div>"
       + '<div class="box"><h3>🔔 Notifications</h3><p class="mut">Alertes dans la barre du téléphone quand un collègue ajoute une annonce, un message, etc.</p>'
       + '<button class="sm" id="pn2">' + (perm === "granted" ? "✓ Activées" : perm === "denied" ? "Refusées dans le navigateur" : "Activer") + "</button></div>"
-      + '<p class="mut" style="text-align:center">closet v3.0</p>';
+      + '<p class="mut" style="text-align:center">closet v3.2</p>';
     $("pn").value = p.pseudo || p.name || ""; $("pt").value = p.phone || ""; $("pbio").value = p.bio || "";
     function count() { $("pc").textContent = $("pbio").value.length + " / 160"; }
     count(); $("pbio").oninput = count;

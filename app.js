@@ -428,65 +428,106 @@
   $("d-date").value = $("l-date").value = $("r-date").value = new Date().toISOString().slice(0, 10);
   $("d-m").value = $("r-m").value = thisMonth();
 
-  // Total de la ligne de dépense en cours de saisie (quantité × prix unitaire).
-  function line() {
-    return (parseFloat($("d-qty").value) || 0) * (parseFloat($("d-pu").value) || 0);
-  }
-  ["d-qty", "d-pu"].forEach(function (i) {
-    $(i).oninput = function () {
-      $("d-line").textContent = eurPlus(line());
-    };
-  });
-  $("d-add").onclick = function () {
-    var d = $("d-desc").value.trim();
-    if (!d || !line() || !isAdmin) {
-      return;
+  // ============================================================
+  // Saisie de plusieurs produits / dépenses dans une même liste
+  // ============================================================
+  // pre : « d » (dépenses) ou « r » (ration). Une ligne = description, quantité, prix unitaire en FC.
+  function initLines(pre, getCat) {
+    var box = $(pre + "-lines");
+
+    function val(row, cls) {
+      return row.querySelector(cls).value;
     }
-    put("expenses", {
-      id: newId(),
-      desc: d,
-      cat: $("d-cat").value,
-      qty: parseFloat($("d-qty").value) || 0,
-      pu: parseFloat($("d-pu").value) || 0,
-      date: $("d-date").value,
-      by: myName()
+
+    function lineTotal(row) {
+      return (parseFloat(val(row, ".l-qty")) || 0) * (parseFloat(val(row, ".l-pu")) || 0);
+    }
+
+    function refresh() {
+      var sum = 0;
+      [].forEach.call(box.children, function (row) {
+        var t = lineTotal(row);
+        sum += t;
+        row.querySelector(".l-tot").textContent = t ? "= " + fmtFc(t) : "";
+      });
+      $(pre + "-line").textContent = eurPlus(sum);
+    }
+
+    function addRow() {
+      var row = document.createElement("div");
+      row.className = "lrow";
+      row.innerHTML = '<input class="l-desc" placeholder="Produit ou dépense">'
+        + '<input class="l-qty" type="number" min="0" step="any" value="1" aria-label="Quantité">'
+        + '<input class="l-pu" type="number" min="0" step="any" placeholder="Prix unitaire (FC)" aria-label="Prix unitaire">'
+        + '<button class="sm l-del" type="button" aria-label="Retirer la ligne">✕</button>'
+        + '<div class="l-tot mut"></div>';
+      box.appendChild(row);
+      return row;
+    }
+
+    box.addEventListener("input", refresh);
+    box.addEventListener("click", function (e) {
+      var del = e.target.closest(".l-del");
+      if (!del) {
+        return;
+      }
+      box.removeChild(del.closest(".lrow"));
+      if (!box.children.length) {
+        addRow();
+      }
+      refresh();
     });
-    $("d-desc").value = "";
-    $("d-pu").value = "";
-    $("d-qty").value = "1";
-    $("d-line").textContent = eur(0);
-  };
+    // « Entrée » dans le prix unitaire ouvre directement la ligne suivante.
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && e.target.classList.contains("l-pu")) {
+        e.preventDefault();
+        $(pre + "-more").click();
+      }
+    });
+    $(pre + "-more").onclick = function () {
+      addRow().querySelector(".l-desc").focus();
+    };
+
+    // Enregistre toutes les lignes complètes ; celles qui restent incomplètes sont conservées.
+    $(pre + "-add").onclick = function () {
+      if (!isAdmin) {
+        return;
+      }
+      [].slice.call(box.children).forEach(function (row) {
+        var desc = val(row, ".l-desc").trim();
+        if (!desc || !lineTotal(row)) {
+          return;
+        }
+        put("expenses", {
+          id: newId(),
+          desc: desc,
+          cat: getCat(),
+          qty: parseFloat(val(row, ".l-qty")) || 0,
+          pu: parseFloat(val(row, ".l-pu")) || 0,
+          date: $(pre + "-date").value,
+          by: myName()
+        });
+        box.removeChild(row);
+      });
+      if (!box.children.length) {
+        addRow();
+      }
+      refresh();
+    };
+
+    addRow();
+    refresh();
+  }
+
+  initLines("d", function () {
+    return $("d-cat").value;
+  });
+  initLines("r", function () {
+    return RATION;
+  });
+
   $("d-f").onchange = render;
   $("d-m").onchange = $("r-m").onchange = render;
-
-  // ---- Page Ration : dépenses enregistrées avec la catégorie « Ration »
-  function rationLine() {
-    return (parseFloat($("r-qty").value) || 0) * (parseFloat($("r-pu").value) || 0);
-  }
-  ["r-qty", "r-pu"].forEach(function (i) {
-    $(i).oninput = function () {
-      $("r-line").textContent = eurPlus(rationLine());
-    };
-  });
-  $("r-add").onclick = function () {
-    var d = $("r-desc").value.trim();
-    if (!d || !rationLine() || !isAdmin) {
-      return;
-    }
-    put("expenses", {
-      id: newId(),
-      desc: d,
-      cat: RATION,
-      qty: parseFloat($("r-qty").value) || 0,
-      pu: parseFloat($("r-pu").value) || 0,
-      date: $("r-date").value,
-      by: myName()
-    });
-    $("r-desc").value = "";
-    $("r-pu").value = "";
-    $("r-qty").value = "1";
-    $("r-line").textContent = eur(0);
-  };
   $("l-add").onclick = function () {
     var it = $("l-item").value.trim();
     if (!it) {

@@ -42,7 +42,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--tx);
-        font: 15px/1.45 system-ui,sans-serif;
+        font: 15px/1.45 Roboto, system-ui, sans-serif;
         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
       }
 
@@ -112,11 +112,14 @@
         background: var(--ac);
         color: #fff;
         border-color: var(--ac);
+        border-radius: 999px;
+        padding: 11px 22px;
+        font-weight: 500;
       }
 
       input,select,textarea {
         background: var(--card);
-        border: 1px solid var(--bd);
+        border: 1.5px solid var(--field, #5f6b80);
         border-radius: 10px;
         padding: 8px 10px;
         width: 100%;
@@ -373,8 +376,44 @@
       :root[data-theme="light"] .mname { color: #1d4ed8; }
       :root[data-theme="light"] .tr.bad { color: #dc2626; }
       :root[data-theme="light"] .shade { background: rgba(0, 0, 0, .35); }
+    
+      /* ===== v3.2 : champs, saisie multiligne, recherche, visionneuse, icônes ===== */
+      :root { --field: #5f6b80; }
+      :root[data-theme="light"] { --field: #8190a8; }
+      input:focus, select:focus, textarea:focus { border-color: var(--ac); outline: none; }
+      .lrow { display: grid; grid-template-columns: 1fr 1.5fr auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--bd); }
+      .lrow .l-desc, .lrow .l-tot { grid-column: 1 / -1; }
+      .lrow .l-tot { text-align: right; font-size: 13px; margin-top: -2px; }
+      #d-more, #r-more { margin: 6px 0; border-radius: 999px; }
+      .srchw { position: relative; margin: 10px 0; }
+      .srchw .ms { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--mut); font-size: 22px; vertical-align: 0; }
+      .srchw input { padding-left: 44px; border-radius: 999px; }
+      .viewer { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .94); display: none; flex-direction: column; color: #fff; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+      .viewer .vtop { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; }
+      .viewer .vimg { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 8px; }
+      .viewer .vimg img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
+      .viewer .vinfo { padding: 12px 16px 18px; max-height: 38%; overflow: auto; }
+      .viewer .vinfo h3 { margin: 0 0 4px; font-size: 20px; }
+      .viewer .vinfo p { margin: 6px 0 0; white-space: pre-wrap; color: #cfd6e4; }
+      .viewer .vbtn { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; border: 0; padding: 0; display: grid; place-items: center; }
+      .viewer .vbtn .ms { font-size: 26px; vertical-align: 0; }
+      #i-list [data-sel] { cursor: zoom-in; }
+      /* Icônes Material Symbols (Google) */
+      .ms { font-family: "Material Symbols Outlined"; font-weight: normal; font-style: normal; font-size: 1.2em; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; vertical-align: -0.22em; visibility: hidden; font-variation-settings: "FILL" 0, "wght" 450, "GRAD" 0, "opsz" 24; }
+      html.ico-on .ms { visibility: visible; }
+      .ico .ms, .tile i .ms { font-size: 1em; vertical-align: 0; }
+      .logo .ms { font-size: 26px; color: #fff; vertical-align: 0; }
+      #bnav .ms { font-size: 26px; vertical-align: 0; }
+      #bnav .hi .ms { color: #fff; font-size: 28px; font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+      .pb .ms { font-size: 34px; vertical-align: 0; }
+      .back .ms { font-size: 30px; vertical-align: 0; font-variation-settings: "FILL" 0, "wght" 600, "GRAD" 0, "opsz" 24; }
+      .chatbar button .ms { font-size: 24px; vertical-align: 0; }
+      .ib .ms, #hav .ms { font-size: 24px; vertical-align: 0; }
     </style>
   <script>try{var t=localStorage.getItem("at-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
   </head>
   <body>
     <!-- Écran de connexion -->
@@ -393,13 +432,13 @@
       <!-- En-tête : nom, statut de synchronisation, déconnexion -->
       <header id="hd">
         <div class="logo">🪚</div>
-        <div class="brand"><b>closet</b><span class="ver">v3.0</span><small>Ébénisterie · Déco · Électricité</small></div>
+        <div class="brand"><b>closet</b><span class="ver">v3.2</span><small>Ébénisterie · Déco · Électricité</small></div>
         <button class="ib" id="hav" aria-label="Mon profil"></button>
         <button class="ib" id="bBell" aria-label="Notifications">🔔<span class="badge" id="nb"></span></button>
         <button class="ib" id="bSet" aria-label="Paramètres">⚙️</button>
         <span id="who" hidden></span>
       </header>
-      <div id="pbar"><button class="back" id="pback" aria-label="Retour"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg></button><b id="ptitle"></b></div>
+      <div id="pbar"><button class="back" id="pback" aria-label="Retour"><span class="ms">arrow_back</span></button><b id="ptitle"></b></div>
       <nav id="nav"></nav>
       <main>
         <!-- Dépenses (réservé aux administrateurs) -->
@@ -413,9 +452,9 @@
             <input id="d-m" type="month" style="margin:8px 0">
             <div id="d-mo"></div>
           </div>
-          <div class="card">
-            <div class="grid">
-              <input id="d-desc" placeholder="Description">
+          <div class="card" id="d-form">
+            <b>📝 Nouvelles dépenses</b>
+            <div class="grid" style="margin-top:8px">
               <select id="d-cat">
                 <option>Ébénisterie</option>
                 <option>Décoration intérieure</option>
@@ -423,12 +462,12 @@
                 <option>Ration</option>
                 <option>Autre</option>
               </select>
-              <input id="d-qty" type="number" min="0" step="any" value="1">
-              <input id="d-pu" type="number" min="0" step="any" placeholder="Prix unitaire">
               <input id="d-date" type="date">
             </div>
-            <p class="mut">Total ligne : <b id="d-line">0,00 €</b></p>
-            <button class="pri" id="d-add">Ajouter la dépense</button>
+            <div class="lines" id="d-lines"></div>
+            <button class="sm" id="d-more" type="button">➕ Ajouter une ligne</button>
+            <p class="mut">Total : <b id="d-line">0 FC</b></p>
+            <button class="pri" id="d-add">Enregistrer les dépenses</button>
           </div>
           <select id="d-f" style="margin-bottom:10px">
             <option value="">Toutes les catégories</option>
@@ -446,16 +485,15 @@
           <button class="sm" data-selmode="1" style="margin:6px 0">☑️ Sélectionner</button>
           <div class="curbar"><span class="mut">Afficher en :</span><button data-cur="ration:fc">FC</button><button data-cur="ration:usd">$</button></div>
           <p class="mut curhint"></p>
-          <div class="card">
-            <b>🍽️ Nouvelle dépense de ration</b>
+          <div class="card" id="r-form">
+            <b>🍽️ Nouvelles dépenses de ration</b>
             <div class="grid" style="margin-top:8px">
-              <input id="r-desc" placeholder="Description (ex. repas chantier)">
-              <input id="r-qty" type="number" min="0" step="any" value="1">
-              <input id="r-pu" type="number" min="0" step="any" placeholder="Prix unitaire">
               <input id="r-date" type="date">
             </div>
-            <p class="mut">Total ligne : <b id="r-line">0,00 €</b></p>
-            <button class="pri" id="r-add">Ajouter</button>
+            <div class="lines" id="r-lines"></div>
+            <button class="sm" id="r-more" type="button">➕ Ajouter une ligne</button>
+            <p class="mut">Total : <b id="r-line">0 FC</b></p>
+            <button class="pri" id="r-add">Enregistrer la ration</button>
           </div>
           <div class="card">
             <b>📅 Bilan mensuel de la ration</b>
@@ -556,7 +594,7 @@
           <div id="c-list"></div>
           <div class="chatbar">
             <input id="c-in" placeholder="Message à l’équipe…">
-            <button class="pri" id="c-send" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2.5 20.5 22 12 2.5 3.5 2.5 10l13 2-13 2z"/></svg></button>
+            <button class="pri" id="c-send" aria-label="Envoyer"><span class="ms">send</span></button>
           </div>
         </section>
       </main>
@@ -568,11 +606,11 @@
         <button class="sm" id="selCancel">✕</button>
       </div>
       <footer id="bnav">
-        <button class="home" data-go="home"><span class="hi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></span>Accueil</button>
-        <button data-go="svc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Services</button>
-        <button class="plus" data-go="cnew"><span class="pb">+</span></button>
-        <button data-go="cmd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Commandes</button>
-        <button data-go="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+        <button class="home" data-go="home"><span class="hi"><span class="ms">home</span></span>Accueil</button>
+        <button data-go="svc"><span class="ms">apps</span>Services</button>
+        <button class="plus" data-go="cnew"><span class="pb"><span class="ms">add</span></span></button>
+        <button data-go="cmd"><span class="ms">receipt_long</span>Commandes</button>
+        <button data-go="chat"><span class="ms">chat</span>Chat</button>
       </footer>
       <div class="shade" id="shade"></div>
       <div class="sheet" id="sheet"></div>
@@ -588,5 +626,8 @@
     <script src="orders.js"></script>
     <script src="payments.js"></script>
     <script src="mesures.js"></script>
+    <script src="search.js"></script>
+    <script src="viewer.js"></script>
+    <script src="icons.js"></script>
   </body>
 </html>
