@@ -14,7 +14,7 @@
   var TITLES = {
     dep: "💶 Dépenses", ration: "🍽️ Ration", liv: "🚚 Livraisons", note: "📝 Notes",
     img: "🗂️ Catalogue", chat: "💬 Chat d’équipe", ann: "📢 Annonces", team: "👥 Équipe",
-    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande", pay: "💳 Paiement", mes: "📐 Mesures"
+    set: "⚙️ Paramètres", svc: "Services", cmd: "🧾 Commandes", cnew: "➕ Nouvelle commande", pay: "💳 Paiement", cdet: "🧾 Détail de la commande", mes: "📐 Mesures"
   };
   var lastTab = null;   // dernier onglet affiché (évite de redessiner les formulaires)
   var editId = null;    // annonce en cours de modification
@@ -86,10 +86,10 @@
     b = both("usd", ot(cm));
     h += card("🧾", "Commandes du mois", "#3b82f6", b[0],
       b[1] + " · " + plural(countMonth(od, cm), "commande", "commandes"), trend(ot(cm), ot(pm)), "cmd");
-    var open = dl.filter(function (x) { return x.status !== "Livrée"; }).length;
-    var done = dl.filter(function (x) { return x.status === "Livrée" && monthOf(x) === cm; }).length;
+    var open = od.filter(function (x) { return x.status !== "Livrée"; }).length;
+    var done = od.filter(function (x) { return x.status === "Livrée" && monthOf(x) === cm; }).length;
     h += card("🚚", "Livraisons", "#22c55e", open + " en cours", plural(done, "livrée", "livrées") + " ce mois",
-      trend(countMonth(dl, cm), countMonth(dl, pm)), "liv");
+      trend(countMonth(od, cm), countMonth(od, pm)), "cmd");
     h += card("🗂️", "Catalogue", "#a855f7", plural(im.length, "pièce", "pièces"),
       plural(countMonth(im, cm), "ajoutée", "ajoutées") + " ce mois",
       trend(countMonth(im, cm), countMonth(im, pm)), "img");
@@ -457,6 +457,10 @@
   }
 
   // En-tête d'un message reçu : photo + nom cliquables.
+  // Pour la page Commandes : liste de l'équipe, photos et fiches de profil.
+  CL.members = function () { return cached("at-team") || []; };
+  CL.avatar = avatar;
+
   CL.msgHead = function (x) {
     var m = member(x.uid, x.by), n = x.by || "?";
     return '<div class="mhead" data-user="' + esc(x.uid || "") + '" data-uname="' + esc(n) + '">'

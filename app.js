@@ -32,6 +32,7 @@
     ["cmd", "🧾"],
     ["pay", "💳"],
     ["mes", "📐"],
+    ["cdet", "🧾"],
     ["dep", "💶 Dépenses"],
     ["ration", "🍽️ Ration"],
     ["liv", "🚚 Livraisons"],

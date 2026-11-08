@@ -409,6 +409,11 @@
       .back .ms { font-size: 30px; vertical-align: 0; font-variation-settings: "FILL" 0, "wght" 600, "GRAD" 0, "opsz" 24; }
       .chatbar button .ms { font-size: 24px; vertical-align: 0; }
       .ib .ms, #hav .ms { font-size: 24px; vertical-align: 0; }
+      /* ===== v3.3 : commandes à plusieurs lignes, livreurs, WhatsApp ===== */
+      .oline { border-top: 1px solid var(--bd); padding: 10px 0; }
+      .oline:first-child { border-top: 0; padding-top: 0; }
+      .drv { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+      .wa { color: #25d366; font-weight: 600; text-decoration: none; }
     </style>
   <script>try{var t=localStorage.getItem("at-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -432,7 +437,7 @@
       <!-- En-tête : nom, statut de synchronisation, déconnexion -->
       <header id="hd">
         <div class="logo">🪚</div>
-        <div class="brand"><b>closet</b><span class="ver">v3.2</span><small>Ébénisterie · Déco · Électricité</small></div>
+        <div class="brand"><b>closet</b><span class="ver">v3.3</span><small>Ébénisterie · Déco · Électricité</small></div>
         <button class="ib" id="hav" aria-label="Mon profil"></button>
         <button class="ib" id="bBell" aria-label="Notifications">🔔<span class="badge" id="nb"></span></button>
         <button class="ib" id="bSet" aria-label="Paramètres">⚙️</button>
@@ -589,6 +594,8 @@
           <button class="sm" data-selmode="1" style="margin-bottom:8px">☑️ Sélectionner</button>
           <div class="card" id="mesList"></div>
         </section>
+        <!-- Détail d’une commande -->
+        <section id="p-cdet" class="hide"><div id="cdetBody"></div></section>
         <!-- Chat d’équipe -->
         <section id="p-chat" class="hide">
           <div id="c-list"></div>
