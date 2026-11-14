@@ -414,6 +414,20 @@
       .oline:first-child { border-top: 0; padding-top: 0; }
       .drv { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
       .wa { color: #25d366; font-weight: 600; text-decoration: none; }
+      /* ===== v3.4 : page Commandes (en-tête, mois, tri) ===== */
+      #pact { margin-left: auto; display: flex; gap: 2px; }
+      .ib2 { width: 44px; height: 44px; border-radius: 12px; background: none; border: 0; padding: 0; display: grid; place-items: center; color: var(--tx); }
+      .ib2 .ms { font-size: 28px; vertical-align: 0; }
+      .cmdtop { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 10px; }
+      .seg { display: inline-flex; border: 2px solid var(--fld, var(--bd)); border-radius: 12px; overflow: hidden; }
+      .seg button { border: 0; border-radius: 0; padding: 7px 18px; font-weight: 700; background: var(--card); }
+      .seg button.act { background: var(--ac); color: #fff; }
+      .msec { margin: 4px 0; font-weight: 700; font-size: 16px; }
+      .selbox { display: block; background: var(--ac2); border-radius: 14px; padding: 8px 12px; }
+      .selbox small { display: block; color: var(--mut); }
+      .selbox select { border: 0; background: transparent; font-size: 20px; font-weight: 700; padding: 0; margin: 0; }
+      .mopt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; margin-bottom: 8px; border-radius: 14px; font-size: 16px; }
+      .flat { background: var(--ac2); border: 0; border-radius: 10px; }
     </style>
   <script>try{var t=localStorage.getItem("at-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -437,13 +451,13 @@
       <!-- En-tête : nom, statut de synchronisation, déconnexion -->
       <header id="hd">
         <div class="logo">🪚</div>
-        <div class="brand"><b>closet</b><span class="ver">v3.3</span><small>Ébénisterie · Déco · Électricité</small></div>
+        <div class="brand"><b>closet</b><span class="ver">v3.4</span><small>Ébénisterie · Déco · Électricité</small></div>
         <button class="ib" id="hav" aria-label="Mon profil"></button>
         <button class="ib" id="bBell" aria-label="Notifications">🔔<span class="badge" id="nb"></span></button>
         <button class="ib" id="bSet" aria-label="Paramètres">⚙️</button>
         <span id="who" hidden></span>
       </header>
-      <div id="pbar"><button class="back" id="pback" aria-label="Retour"><span class="ms">arrow_back</span></button><b id="ptitle"></b></div>
+      <div id="pbar"><button class="back" id="pback" aria-label="Retour"><span class="ms">arrow_back</span></button><b id="ptitle"></b><span id="pact"></span></div>
       <nav id="nav"></nav>
       <main>
         <!-- Dépenses (réservé aux administrateurs) -->

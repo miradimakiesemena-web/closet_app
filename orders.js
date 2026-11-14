@@ -99,13 +99,65 @@
     return m ? '<div class="mut">📐 ' + esc(m.list.map(function (x) { return x.nom + " " + x.valeur + " " + m.unite; }).join(" · ")) + "</div>" : "";
   }
 
+  // ---- État de la page : mois choisi, tri, barre de recherche
+  var MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  var monthSel = "";                                                   // « 2026-01 » ou "" (mois en cours + mois dernier)
+  var sortBy = localStorage.getItem("at-cmd-sort") || "date_desc";
+  var searchOpen = false;
+  var SORTS = {
+    date_desc: byDate,
+    date_asc: function (a, b) { return -byDate(a, b); },
+    az: function (a, b) { return (a.cl || "").localeCompare(b.cl || "", "fr"); },
+    za: function (a, b) { return (b.cl || "").localeCompare(a.cl || "", "fr"); },
+    model: function (a, b) { return articles(a).localeCompare(articles(b), "fr"); }
+  };
+
+  function monthName(ym) { return MONTHS[parseInt(ym.slice(5, 7), 10) - 1] + " " + ym.slice(0, 4); }
+
+  // Commandes affichées : celles du mois choisi (s'il y en a un), triées selon le filtre.
+  function visible() {
+    return CL.live("orders").filter(function (o) { return !monthSel || CL.monthOf(o) === monthSel; })
+      .sort(SORTS[sortBy] || byDate);
+  }
+
   function drawCmd() {
-    var list = CL.live("orders").sort(byDate);
-    var cm = CL.thisMonth(), pm = CL.monthShift(cm, -1), r = CL.rateNow();
-    function month(m) {
-      return list.filter(function (o) { return CL.monthOf(o) === m; })
-        .reduce(function (s, o) { return s + CL.orderUsd(o).total; }, 0);
+    var all = CL.live("orders"), list = visible(), r = CL.rateNow();
+    var cm = CL.thisMonth(), pm = CL.monthShift(cm, -1);
+
+    // Cartes : « marchandise » = prix des meubles seulement ; « livraison » = coût des livraisons.
+    function sum(m, k) {
+      return all.filter(function (o) { return CL.monthOf(o) === m; })
+        .reduce(function (s, o) { return s + CL.orderUsd(o)[k]; }, 0);
     }
+    function card(usd, label, tr, key) {
+      return "<div><b>" + show(usd, key) + "</b><span>" + label + "</span>" + (tr || "") + "</div>";
+    }
+    var cards, picker = "";
+    if (monthSel) {
+      var pv = CL.monthShift(monthSel, -1);
+      // Pour un mois passé, « ce mois » / « mois dernier » deviennent « nouveau » / « mois précédent ».
+      var fix = function (tr) {
+        return monthSel === cm ? tr : String(tr).replace("nouveau ce mois", "nouveau").replace("vs mois dernier", "vs mois précédent");
+      };
+      cards = card(sum(monthSel, "goods"), monthSel === cm ? "Ce mois" : monthName(monthSel),
+          fix(CL.trend(sum(monthSel, "goods"), sum(pv, "goods"))), "s1")
+        + card(sum(monthSel, "deliv"), "Livraison", fix(CL.trend(sum(monthSel, "deliv"), sum(pv, "deliv"))), "s2");
+      var mi = parseInt(monthSel.slice(5, 7), 10) - 1, cy = new Date().getFullYear();
+      var ys = all.map(function (o) { return parseInt((o.date || "").slice(0, 4), 10); }).filter(Boolean);
+      var lo = Math.min.apply(null, ys.concat([cy - 1, parseInt(monthSel.slice(0, 4), 10)]));
+      var years = [];
+      for (var y = lo; y <= cy + 1; y++) { years.push(y); }
+      picker = '<p class="msec">Sélectionner le mois</p><div class="g2"><label class="selbox"><small>Mois</small><select id="cMonth">'
+        + MONTHS.map(function (n, i) { return '<option value="' + i + '"' + (i === mi ? " selected" : "") + ">" + n + "</option>"; }).join("")
+        + '</select></label><label class="selbox"><small>Année</small><select id="cYear">'
+        + years.map(function (v) { return "<option" + (String(v) === monthSel.slice(0, 4) ? " selected" : "") + ">" + v + "</option>"; }).join("")
+        + "</select></label></div>";
+    } else {
+      cards = card(sum(cm, "goods"), "Ce mois", CL.trend(sum(cm, "goods"), sum(pm, "goods")), "m1")
+        + card(sum(pm, "goods"), "Mois dernier", "", "m2")
+        + card(sum(cm, "deliv"), "Livraison", CL.trend(sum(cm, "deliv"), sum(pm, "deliv")), "m3");
+    }
+
     var rows = list.map(function (o) {
       var p = CL.orderUsd(o), n = linesOf(o).length;
       return '<div class="row' + (CL.SEL["orders|" + o.id] ? " sel" : "") + '" data-sel="orders|' + o.id + '"><div style="min-width:0">'
@@ -117,8 +169,8 @@
         + measLine(o)
         + '<div class="mut">🚚 ' + esc(o.status || STATUTS[0]) + (o.ad ? " · " + esc(o.ad) : "") + "</div></div>"
         + '<div style="text-align:right"><button class="amt" data-oflip="' + o.id + '">' + show(p.total, o.id)
-        + '</button><div class="mut">dont livraison ' + show(p.deliv, "d" + o.id) + "</div></div></div>";
-    }).join("") || '<span class="mut">Aucune commande. Touchez « + » pour en créer une.</span>';
+        + '</button><div class="mut">Livraison ' + show(p.deliv, "d" + o.id) + "</div></div></div>";
+    }).join("") || '<span class="mut">Aucune commande' + (monthSel ? " pour ce mois" : ". Touchez « + » pour en créer une") + ".</span>";
     var grid = list.map(function (o) {
       var p = CL.orderUsd(o);
       return "<tr><td>" + esc(o.ddate || "—") + "</td><td>" + esc(o.cl) + "</td><td>" + esc(o.ad) + "</td><td>" + driversHtml(o)
@@ -126,20 +178,85 @@
         + '<button class="amt" data-oflip="g' + o.id + '">' + show(p.deliv, "g" + o.id) + "</button></td></tr>";
     }).join("");
     $("cmdBody").innerHTML =
-      '<div class="curbar"><span class="mut">Afficher en :</span>'
-      + '<button class="sm' + (cur === "usd" ? " act" : "") + '" data-ccur="usd">$</button>'
-      + '<button class="sm' + (cur === "fc" ? " act" : "") + '" data-ccur="fc">FC</button></div>'
-      + '<p class="mut curhint">' + (r ? "Touchez une commande pour voir tous ses détails, un montant pour le convertir. Taux : 1 $ = " + r.toLocaleString("fr-FR") + " FC"
-        : "Taux du jour non défini : un administrateur doit le saisir dans Paramètres.") + "</p>"
-      + '<button class="pri" data-go="cnew" style="width:100%;margin-bottom:10px">➕ Nouvelle commande</button>'
-      + '<button class="sm" data-selmode="1" style="margin-bottom:8px">☑️ Sélectionner</button>'
-      + '<button class="sm" data-opdf="1" style="margin:0 0 8px 8px">📄 Exporter en PDF</button>'
-      + '<div class="tot"><div><b>' + show(month(cm), "m1") + "</b><span>Ce mois</span>" + CL.trend(month(cm), month(pm)) + "</div>"
-      + "<div><b>" + show(month(pm), "m2") + "</b><span>Mois dernier</span></div></div>"
+      '<div class="cmdtop"><div class="seg"><button class="' + (cur === "usd" ? "act" : "") + '" data-ccur="usd">$</button>'
+      + '<button class="' + (cur === "fc" ? "act" : "") + '" data-ccur="fc">FC</button></div>'
+      + '<button class="ib2" id="cFilter" aria-label="Filtrer les commandes"><span class="ms">filter_alt</span></button></div>'
+      + picker + '<div class="tot">' + cards + "</div>"
+      + '<button class="pri" data-go="cnew" style="width:100%;margin:10px 0 8px;border-radius:14px">➕ Nouvelle commande</button>'
+      + '<div class="g2" style="margin-bottom:10px"><button class="sm flat" data-selmode="1">Sélectionner</button>'
+      + '<button class="sm flat" data-opdf="1">Exporter en PDF</button></div>'
+      + (r ? "" : '<p class="mut">Taux du jour non défini : un administrateur doit le saisir dans Paramètres.</p>')
       + '<div class="card">' + rows + "</div>"
       + '<div class="box"><h3>🚚 Livraisons des commandes</h3><div style="overflow-x:auto"><table><thead><tr>'
       + "<th>Prévue le</th><th>Client</th><th>Adresse</th><th>Livreur</th><th>Statut</th><th>Coût</th></tr></thead><tbody>"
       + (grid || '<tr><td colspan="6" class="mut">Aucune livraison.</td></tr>') + "</tbody></table></div></div>";
+  }
+
+  // ---- Fenêtres d'options : bouton à trois carreaux (en-tête) et entonnoir (tri)
+  function openSheet(html) {
+    $("sheet").innerHTML = html;
+    $("sheet").style.display = $("shade").style.display = "block";
+    $("shade").onclick = closeSheet;
+    $("sx").onclick = closeSheet;
+  }
+  function closeSheet() { $("sheet").style.display = $("shade").style.display = "none"; }
+
+  function openMenu() {
+    openSheet('<h2>Options<button class="sm" id="sx">Fermer</button></h2>'
+      + '<button class="mopt" data-mo="month"><span class="ms">calendar_month</span>Sélectionner le mois</button>'
+      + '<button class="mopt" data-mo="all"><span class="ms">restart_alt</span>Revenir au mois en cours</button>'
+      + '<button class="mopt" data-mo="rate"><span class="ms">currency_exchange</span>Taux du jour</button>');
+  }
+
+  function openSort() {
+    var S2 = [["az", "Par nom (A → Z)"], ["za", "Par nom (Z → A)"], ["date_desc", "Par date (récentes d’abord)"],
+      ["date_asc", "Par date (anciennes d’abord)"], ["model", "Par modèle (A → Z)"]];
+    openSheet('<h2>Trier les commandes<button class="sm" id="sx">Fermer</button></h2>' + S2.map(function (s) {
+      return '<button class="mopt" data-so="' + s[0] + '"><span class="ms">' + (sortBy === s[0] ? "radio_button_checked" : "radio_button_unchecked")
+        + "</span>" + s[1] + "</button>";
+    }).join(""));
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target, mo = t.closest("[data-mo]"), so = t.closest("[data-so]");
+    if (t.closest("#cFilter")) { openSort(); }
+    if (mo) {
+      var a = mo.dataset.mo;
+      closeSheet();
+      if (a === "month") { monthSel = monthSel || CL.thisMonth(); drawCmd(); }
+      if (a === "all") { monthSel = ""; drawCmd(); }
+      if (a === "rate") { CL.go("set"); }
+    }
+    if (so) {
+      sortBy = so.dataset.so;
+      localStorage.setItem("at-cmd-sort", sortBy);
+      closeSheet();
+      drawCmd();
+    }
+  });
+
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "cMonth" && e.target.id !== "cYear") { return; }
+    var m = parseInt($("cMonth").value, 10) + 1;
+    monthSel = $("cYear").value + "-" + (m < 10 ? "0" : "") + m;
+    drawCmd();
+  });
+
+  // ---- Icônes de l'en-tête (page Commandes seulement) : recherche et options
+  function setActions(t) {
+    var el = $("pact"), w = document.querySelector("#p-cmd .srchw");
+    if (w) { w.style.display = searchOpen ? "" : "none"; }
+    if (t !== "cmd") { if (el.innerHTML) { el.innerHTML = ""; } return; }
+    if (el.innerHTML) { return; }
+    el.innerHTML = '<button class="ib2" id="cSearchBtn" aria-label="Rechercher"><span class="ms">search</span></button>'
+      + '<button class="ib2" id="cMore" aria-label="Options"><span class="ms">more_vert</span></button>';
+    $("cMore").onclick = openMenu;
+    $("cSearchBtn").onclick = function () {
+      var i = w.querySelector("input");
+      searchOpen = !searchOpen;
+      w.style.display = searchOpen ? "" : "none";
+      if (searchOpen) { i.focus(); } else { i.value = ""; i.dispatchEvent(new Event("input")); }
+    };
   }
 
   document.addEventListener("click", function (e) {
@@ -208,7 +325,7 @@
   function pn(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
 
   function exportPdf() {
-    var list = CL.live("orders").sort(byDate).reverse(), r = CL.rateNow(), tot = 0;
+    var list = visible(), r = CL.rateNow(), tot = 0;
     var rows = list.map(function (o) {
       var p = CL.orderUsd(o);
       tot += p.total;
@@ -216,7 +333,7 @@
         linesOf(o).filter(function (l) { return l.color; }).map(function (l) { return (l.colorName || "") + " " + l.color.toUpperCase(); }).join(", "),
         "$ " + pn(p.total), r ? pn(p.total * r) + " FC" : "-", o.status || STATUTS[0]];
     });
-    CL.pdf("Commandes", ["Date", "Client", "Articles", "Qté", "Couleurs", "Total $", "Total FC", "Livraison"],
+    CL.pdf("Commandes" + (monthSel ? " – " + monthName(monthSel) : ""), ["Date", "Client", "Articles", "Qté", "Couleurs", "Total $", "Total FC", "Livraison"],
       [24, 36, 66, 14, 40, 24, 36, 29], rows,
       "TOTAL : $ " + pn(tot) + (r ? "  (" + pn(tot * r) + " FC)" : ""), "commandes.pdf");
   }
@@ -418,6 +535,7 @@
     var t = CL.tab(), changed = t !== lastTab;
     if (lastTab === "cnew" && t !== "cnew") { CL.orderEdit = null; }
     lastTab = t;
+    setActions(t);
     if (t === "cmd") { drawCmd(); }
     if (t === "cdet") { drawDetail(); }
     if (t === "cnew") {

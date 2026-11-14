@@ -1,5 +1,5 @@
 // Service worker : met en cache l’application pour le mode hors ligne.
-var C = "closet-v3-4"; // changer ce numéro force la mise à jour du cache
+var C = "closet-v3-5"; // changer ce numéro force la mise à jour du cache
 var F = [
   "./",
   "index.html",
