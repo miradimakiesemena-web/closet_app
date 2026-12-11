@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Générateur de devis</title>
+<style>
+:root{--blue:#1769aa;--dark:#172334;--muted:#687789;--line:#dce4ec;--bg:#f3f6fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--dark)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px}
+.brand{font-size:20px;font-weight:800}.brand span{color:var(--blue)}.actions{display:flex;gap:9px;flex-wrap:wrap}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer}.primary{background:var(--blue);color:#fff}.secondary{background:#eaf1f8;color:#174d78}.danger{background:#fff0f0;color:#b42318}
+main{max-width:1050px;margin:28px auto;padding:0 16px}.paper{background:#fff;border:1px solid var(--line);border-radius:14px;padding:34px;box-shadow:0 8px 28px #1723340b}
+h1{margin:0 0 7px;font-size:30px}.subtitle{color:var(--muted);margin:0 0 28px}.top-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:26px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:17px}.panel h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--blue);margin:0 0 14px}
+label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:0 0 6px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:7px;padding:10px;font:inherit;color:var(--dark);background:#fff;min-width:0}
+textarea{resize:vertical;min-height:65px}.field{margin-bottom:12px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quote-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:25px}
+table{width:100%;border-collapse:collapse;margin:12px 0 18px}th{text-align:left;background:#f1f5f9;color:#526274;font-size:12px;padding:12px 8px}td{padding:8px;border-bottom:1px solid var(--line)}td input{padding:9px}th:nth-child(n+2),td:nth-child(n+2){text-align:right}
+td:first-child{width:42%}td:nth-child(2){width:12%}td:nth-child(3){width:18%}td:nth-child(4){width:20%}td:last-child{width:8%}
+.item-total{font-weight:700;white-space:nowrap}.remove{padding:7px 10px}
+.below{display:grid;grid-template-columns:1fr 330px;gap:25px;margin-top:20px}.totals{border:1px solid var(--line);border-radius:10px;padding:17px;height:max-content}
+.total-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;color:var(--muted)}.total-line strong{color:var(--dark)}.grand{border-top:1px solid var(--line);margin-top:8px;padding-top:15px;font-size:19px;font-weight:800;color:var(--blue)}
+.notes{margin-top:22px}.footer-note{text-align:center;color:var(--muted);font-size:12px;margin:22px 0 0}
+@media(max-width:700px){header{align-items:flex-start;flex-direction:column}.paper{padding:20px 14px}.top-grid,.below{grid-template-columns:1fr}.quote-meta{grid-template-columns:1fr 1fr}table{font-size:12px}th,td{padding:5px 3px}td input{padding:7px 4px}.remove{padding:6px}}
+@media print{
+ @page{size:A4;margin:12mm}body{background:#fff;font-size:11px}header,.no-print,.remove-col{display:none!important}main{max-width:none;margin:0;padding:0}.paper{border:0;box-shadow:none;border-radius:0;padding:0}
+ input,textarea,select{border:0!important;padding:2px!important;appearance:none;background:transparent!important;color:#111!important}
+ .panel,.totals{border:1px solid #bbb}.panel{padding:12px}h1{font-size:25px}.subtitle{margin-bottom:18px}
+ th{background:#edf1f5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ td{padding:7px 4px}.below{grid-template-columns:1fr 280px;gap:18px}.footer-note{margin-top:18px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">DEVIS<span>PRO</span></div>
+ <div class="actions no-print">
+  <button class="secondary" onclick="history.back()">
+  ← Retour
+</button>
+  <button class="secondary" onclick="resetForm()">Nouveau devis</button>
+  <button class="primary" onclick="exportPDF()">Exporter en PDF</button>
+ </div>
+</header>
+<main><section class="paper" id="document">
+ <h1>DEVIS</h1><p class="subtitle">Proposition commerciale</p>
+ <div class="top-grid">
+  <div class="panel">
+   <h3>Entreprise</h3>
+   <div class="field"><label>Nom de l'entreprise</label><input id="company" placeholder="Nom de votre entreprise"></div>
+   <div class="field"><label>Adresse</label><input id="companyAddress" placeholder="Adresse complète"></div>
+   <div class="row2">
+    <div class="field"><label>Téléphone</label><input id="companyPhone" placeholder="+243 ..."></div>
+    <div class="field"><label>E-mail</label><input id="companyEmail" placeholder="contact@exemple.com"></div>
+   </div>
+  </div>
+  <div class="panel">
+   <h3>Client</h3>
+   <div class="field"><label>Nom du client</label><input id="client" placeholder="Nom ou entreprise du client"></div>
+   <div class="field"><label>Adresse</label><input id="clientAddress" placeholder="Adresse du client"></div>
+   <div class="row2">
+    <div class="field"><label>Téléphone</label><input id="clientPhone" placeholder="Téléphone"></div>
+    <div class="field"><label>E-mail</label><input id="clientEmail" placeholder="E-mail"></div>
+   </div>
+  </div>
+ </div>
+ <div class="quote-meta">
+  <div class="field"><label>Numéro du devis</label><input id="number" value="DEV-001"></div>
+  <div class="field"><label>Date</label><input id="date" type="date"></div>
+  <div class="field"><label>Validité (jours)</label><input id="validity" type="number" min="1" value="15"></div>
+ </div>
+ <h3>Articles et prestations</h3>
+ <div class="no-print" style="margin:10px 0"><button class="secondary" onclick="addRow()">+ Ajouter une ligne</button></div>
+ <table>
+  <thead><tr><th>Désignation</th><th>Qté</th><th>Prix unitaire</th><th>Total</th><th class="remove-col"></th></tr></thead>
+  <tbody id="items"></tbody>
+ </table>
+ <div class="below">
+  <div>
+   <div class="field"><label>Conditions / informations complémentaires</label><textarea id="terms" placeholder="Ex. : 50 % à la commande, solde à la livraison. Délai d'exécution..."></textarea></div>
+   <div class="field"><label>Coordonnées de paiement (facultatif)</label><textarea id="payment" placeholder="Banque, Mobile Money ou autres informations de paiement"></textarea></div>
+  </div>
+  <div class="totals">
+   <div class="field"><label>Devise</label><select id="currency" onchange="calculate()"><option value="USD">USD ($)</option><option value="CDF">CDF (FC)</option><option value="EUR">EUR (€)</option></select></div>
+   <div class="total-line"><span>Sous-total</span><strong id="subtotal">0,00 $</strong></div>
+   <div class="field"><label>Remise (%)</label><input id="discount" type="number" min="0" max="100" value="0" oninput="calculate()"></div>
+   <div class="field"><label>TVA (%)</label><input id="tax" type="number" min="0" max="100" value="0" oninput="calculate()"></div>
+   <div class="total-line"><span>Remise</span><strong id="discountValue">0,00 $</strong></div>
+   <div class="total-line"><span>TVA</span><strong id="taxValue">0,00 $</strong></div>
+   <div class="total-line grand"><span>Total à payer</span><span id="grandTotal">0,00 $</span></div>
+  </div>
+ </div>
+ <div class="footer-note">Merci pour votre confiance.</div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+function money(n){const c=$('currency').value;const symbol={USD:'$',CDF:'FC',EUR:'€'}[c];return new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+' '+symbol}
+function addRow(desc='',qty=1,price=0){
+ const tr=document.createElement('tr');
+ tr.innerHTML=`<td><input class="desc" placeholder="Description du produit ou service" value="${String(desc).replace(/"/g,'&quot;')}"></td>
+ <td><input class="qty" type="number" min="0" step="any" value="${qty}"></td>
+ <td><input class="price" type="number" min="0" step="any" value="${price}"></td>
+ <td class="item-total">0,00</td><td class="remove-col"><button class="danger remove" onclick="this.closest('tr').remove();calculate()">×</button></td>`;
+ tr.querySelectorAll('input').forEach(el=>el.addEventListener('input',calculate));
+ $('items').appendChild(tr);calculate();
+}
+function calculate(){
+ let subtotal=0;
+ document.querySelectorAll('#items tr').forEach(tr=>{
+  const q=Math.max(0,Number(tr.querySelector('.qty').value)||0),p=Math.max(0,Number(tr.querySelector('.price').value)||0),sum=q*p;
+  tr.querySelector('.item-total').textContent=money(sum);subtotal+=sum;
+ });
+ const d=Math.min(100,Math.max(0,Number($('discount').value)||0)),t=Math.min(100,Math.max(0,Number($('tax').value)||0));
+ const discount=subtotal*d/100, taxable=subtotal-discount, tax=taxable*t/100, total=taxable+tax;
+ $('subtotal').textContent=money(subtotal);$('discountValue').textContent=money(discount);$('taxValue').textContent=money(tax);$('grandTotal').textContent=money(total);
+}
+function exportPDF(){
+ const name=$('number').value.trim()||'devis';
+ document.title='Devis-'+name;
+ window.print();
+}
+function resetForm(){
+ if(!confirm('Créer un nouveau devis ? Les informations saisies seront effacées.'))return;
+ document.querySelectorAll('input:not([type=number]),textarea').forEach(el=>{if(el.id!=='date')el.value=''});
+ $('number').value='DEV-001';$('validity').value=15;$('discount').value=0;$('tax').value=0;
+ $('items').innerHTML='';addRow();$('date').value=new Date().toISOString().slice(0,10);
+}
+$('date').value=new Date().toISOString().slice(0,10);addRow();
+document.querySelectorAll('.paper input,.paper textarea,.paper select').forEach(el=>el.addEventListener('input',()=>{}));
+</script>
+</body></html>
