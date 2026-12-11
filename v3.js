@@ -361,8 +361,8 @@
       ["cmd", "🧾", "Commandes", "#3b82f6"], ["liv", "🚚", "Livraisons", "#22c55e"],
       ["img", "🗂️", "Catalogue", "#a855f7"], ["note", "📝", "Notes", "#14b8a6"], ["mes", "📐", "Mesures", "#0ea5e9"],
       ["chat", "💬", "Chat", "#06b6d4"], ["ann", "📢", "Annonces", "#f43f5e"],
-      ["team", "👥", "Équipe", "#8b5cf6"], ["set", "⚙️", "Paramètres", "#94a3b8"]];
-      ["devis", "request_quote", "Devis", "#6366f1"]
+      ["team", "👥", "Équipe", "#8b5cf6"], ["set", "⚙️", "Paramètres", "#94a3b8"]
+      ["devis", "request_quote", "Devis", "#6366f1"]];
     $("svcTiles").innerHTML = T.filter(function (t) { return !t[4] || CL.admin(); }).map(function (t) {
       return '<button class="tile" data-go="' + t[0] + '" style="--c:' + t[3] + '"><i>' + t[1] + "</i>" + t[2] + "</button>";
     }).join("");
