@@ -362,6 +362,7 @@
       ["img", "🗂️", "Catalogue", "#a855f7"], ["note", "📝", "Notes", "#14b8a6"], ["mes", "📐", "Mesures", "#0ea5e9"],
       ["chat", "💬", "Chat", "#06b6d4"], ["ann", "📢", "Annonces", "#f43f5e"],
       ["team", "👥", "Équipe", "#8b5cf6"], ["set", "⚙️", "Paramètres", "#94a3b8"]];
+      ["devis", "request_quote", "Devis", "#6366f1"]
     $("svcTiles").innerHTML = T.filter(function (t) { return !t[4] || CL.admin(); }).map(function (t) {
       return '<button class="tile" data-go="' + t[0] + '" style="--c:' + t[3] + '"><i>' + t[1] + "</i>" + t[2] + "</button>";
     }).join("");
@@ -369,8 +370,17 @@
 
   // Tout élément portant data-go ouvre la page indiquée.
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-go]");
-    if (b) { CL.go(b.dataset.go); window.scrollTo(0, 0); }
+  var b = e.target.closest("[data-go]");
+
+  if (b) {
+    if (b.dataset.go === "devis") {
+      window.location.href = "page_devis.html";
+      return;
+    }
+
+    CL.go(b.dataset.go);
+    window.scrollTo(0, 0);
+  }
   });
   $("pback").onclick = function () { CL.go("home"); };
   $("bBell").onclick = openNotifs;
