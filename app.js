@@ -12,7 +12,7 @@
   var $ = function (i) {
     return document.getElementById(i);
   };
-  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders", "payments", "measures", "ordercosts"];
+  var COLS = ["expenses", "deliveries", "notes", "images", "messages", "announcements", "settings", "orders", "payments", "measures"];
   var S = {};
   var sb = supabase.createClient(CFG.url, CFG.key);
   var me = null;
@@ -67,11 +67,10 @@
   }
 
   // Neutralise les caractères HTML : affiche du texte saisi en toute sécurité.
-  // Texte sûr à insérer dans du HTML ou dans un attribut (guillemets compris).
   function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : String(s);
+    return d.innerHTML;
   }
 
   // ============================================================
@@ -278,38 +277,14 @@
     status();
   }
 
-  // Nettoie une ligne reçue du serveur : un compte malveillant ne doit pas pouvoir y glisser du code.
-  // Nombres réels, couleurs « #rrggbb », images « data:image » ou simple nom de fichier.
-  var NUM_KEYS = ["qty", "pu", "price", "amt", "tr", "ha", "ot", "value", "updatedAt", "ts", "adv"];
-  function cleanData(d) {
-    if (!d || typeof d !== "object") {
-      return null;
-    }
-    NUM_KEYS.forEach(function (k) {
-      if (k in d) { d[k] = Number(d[k]) || 0; }
-    });
-    if (d.color && !/^#[0-9a-f]{6}$/i.test(d.color)) { d.color = ""; }
-    if (d.src && !/^data:image\/(jpeg|png|webp|gif);base64,/.test(d.src)) { delete d.src; }
-    if (d.path && !/^[\w\/.-]{1,120}$/.test(d.path)) { delete d.path; }
-    ["lines", "list", "exp", "ration"].forEach(function (k) {
-      if (Array.isArray(d[k])) { d[k].forEach(cleanData); }
-    });
-    return d;
-  }
-
   // Fusionne une ligne reçue du serveur : la version la plus récente gagne.
   function merge(r) {
     var l = S[r.col];
-    if (!l || !/^[\w-]{1,64}$/.test(String(r.id))) {
+    if (!l) {
       return false;
     }
     var c = l[r.id];
     if (!c || r.updated_at > c.updatedAt) {
-      r.data = cleanData(r.data);
-      if (!r.data) {
-        return false;
-      }
-      r.data.id = r.id;
       l[r.id] = r.data;
       if (window.CL && CL.onRemote) {
         CL.onRemote(r);
@@ -452,7 +427,7 @@
     $("nav").appendChild(b);
   });
   $("d-date").value = $("l-date").value = $("r-date").value = new Date().toISOString().slice(0, 10);
-  $("d-m").value = $("r-m").value = calMonth();
+  $("d-m").value = $("r-m").value = thisMonth();
 
   // ============================================================
   // Saisie de plusieurs produits / dépenses dans une même liste
@@ -639,9 +614,6 @@
   // Réduit l’image (WebP si le navigateur le permet, sinon JPEG) jusqu’à ~150 Ko :
   // qualité décroissante, puis dimensions réduites de 25 % si c’est encore trop lourd.
   async function shrink(file) {
-    if (!file || !/^image\//.test(file.type) || file.size > 15 * 1024 * 1024) {
-      throw new Error("image invalide (type ou taille)");
-    }
     var bmp = await loadBitmap(file);
     var side = MAX_SIDE;
     var best = null;
@@ -671,7 +643,7 @@
   // Envoie vers Supabase Storage les images en attente, puis retire leur copie locale lourde.
   // Si l’envoi échoue, l’image reste dans la base (ancien fonctionnement) : rien n’est perdu.
   async function uploadPendingImages() {
-    var cols = ["images", "measures", "messages"];   // catalogue, mesures annotées, photos du chat
+    var cols = ["images", "measures"];   // photos du catalogue et photos annotées des mesures
     for (var ci = 0; ci < cols.length; ci++) {
       for (var k in S[cols[ci]]) {
         var it = S[cols[ci]][k];
@@ -749,47 +721,9 @@
       return;
     }
     put("messages", {
-      id: newId(), text: t, by: myName(), uid: me.id, ts: Date.now()
+      id: newId(), text: t, by: myName(), uid: me.id
     });
     $("c-in").value = "";
-  }
-
-  // Envoie une photo dans le chat (réduite, puis envoyée vers le stockage dès que la connexion revient).
-  async function sendImage(file) {
-    try {
-      var img = await shrink(file);
-      put("messages", {
-        id: newId(), text: $("c-in").value.trim(), src: img.src, by: myName(), uid: me.id, ts: Date.now()
-      });
-      $("c-in").value = "";
-    } catch (e) {
-      alert("Choisissez une image (15 Mo maximum).");
-    }
-  }
-  $("c-att").onclick = function () { $("c-file").click(); };
-  $("c-file").onchange = function (e) {
-    if (e.target.files[0]) { sendImage(e.target.files[0]); }
-    e.target.value = "";
-  };
-
-  // Toucher une photo du chat l’agrandit (avec un bouton pour l’enregistrer dans le téléphone).
-  document.addEventListener("click", function (e) {
-    var im = e.target.closest ? e.target.closest("[data-mimg]") : null;
-    if (!im || document.body.dataset.sel === "1") {
-      return;
-    }
-    var m = S.messages[im.dataset.mimg];
-    if (m && window.CL && CL.showImage) {
-      CL.showImage(imageUrl(m), m.text || ("Photo de " + m.by), "closet-" + m.id + ".jpg");
-    }
-  });
-
-  // « Aujourd’hui », « Hier » ou « mercredi 12 novembre 2026 ».
-  function dayLabel(ts) {
-    var d = new Date(ts), t = new Date(), y = new Date(Date.now() - 864e5);
-    if (d.toDateString() === t.toDateString()) { return "Aujourd’hui"; }
-    if (d.toDateString() === y.toDateString()) { return "Hier"; }
-    return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   }
   $("c-send").onclick = send;
   $("c-in").onkeydown = function (e) {
@@ -918,86 +852,36 @@
   };
 
   // ============================================================
-  // Période de travail et bilans (comparaison avec la période précédente)
-  // Par défaut : le mois calendaire. Un admin peut choisir une date de début et une date de fin
-  // (réglage partagé « period »). Une période est repérée par une clé :
-  //   « 2026-11 » (mois calendaire)  ou  « 2026-10-25..2026-11-24 » (période choisie).
+  // Bilans mensuels et comparaison avec le mois précédent
   // ============================================================
-  var MONTHS_BACK = 6; // nombre de périodes affichées dans l’historique
+  var MONTHS_BACK = 6; // nombre de mois affichés dans l’historique
 
-  function pad(n) { return String(n).padStart(2, "0"); }
-  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-  function parseIso(s) { return new Date(s + "T12:00:00"); }
-  function addDays(s, n) {
-    var d = parseIso(s);
-    d.setDate(d.getDate() + n);
-    return iso(d);
-  }
-  function daysBetween(a, b) { return Math.round((parseIso(b) - parseIso(a)) / 864e5); }
-
-  // Période choisie par l’admin : { start, end } ou null (mois calendaire).
-  function workPeriod() {
-    var p = S.settings && S.settings.period;
-    return p && !p.deleted && p.start && p.end && p.start <= p.end ? p : null;
-  }
-
-  // Mois calendaire en cours, au format « 2026-11 ».
-  function calMonth() {
-    var d = new Date();
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1);
-  }
-
-  // Clé de la période en cours (période choisie, sinon mois calendaire).
+  // Mois en cours au format « 2026-10 ».
   function thisMonth() {
-    var p = workPeriod();
-    return p ? p.start + ".." + p.end : calMonth();
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
   }
 
-  // Période précédente (delta -1) ou suivante (+1), de même durée pour une période choisie.
-  function monthShift(key, delta) {
-    if (key.indexOf("..") > -1) {
-      var a = key.split(".."), len = daysBetween(a[0], a[1]) + 1;
-      return addDays(a[0], delta * len) + ".." + addDays(a[1], delta * len);
-    }
-    var d = new Date(key + "-15T12:00:00");
+  // Décale un mois (« 2026-01 », -1 → « 2025-12 »).
+  function monthShift(ym, delta) {
+    var d = new Date(ym + "-15T12:00:00");
     d.setMonth(d.getMonth() + delta);
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
   }
 
-  function monthLabel(key) {
-    if (key.indexOf("..") > -1) {
-      var a = key.split("..");
-      var f = function (s) { return parseIso(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }); };
-      return f(a[0]) + " → " + f(a[1]);
-    }
-    return new Date(key + "-15T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  function monthLabel(ym) {
+    return new Date(ym + "-15T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   }
 
-  // Une date appartient-elle à la période (clé) ?
-  function inKey(date, key) {
-    var d = String(date || "").slice(0, 10);
-    if (!d) { return false; }
-    if (key.indexOf("..") > -1) {
-      var a = key.split("..");
-      return d >= a[0] && d <= a[1];
-    }
-    return d.slice(0, 7) === key;
-  }
-
-  // Période affichée par un sélecteur de mois : la période choisie l’emporte sur le sélecteur.
-  function viewKey(pickerId) {
-    return workPeriod() ? thisMonth() : ($(pickerId).value || thisMonth());
-  }
-
-  // Total des dépenses d’une période (option : une seule catégorie).
-  function monthTotal(list, key, cat) {
+  // Total des dépenses d’un mois (option : une seule catégorie).
+  function monthTotal(list, ym, cat) {
     return list.reduce(function (s, x) {
-      var ok = inKey(x.date, key) && (!cat || x.cat === cat);
+      var ok = (x.date || "").slice(0, 7) === ym && (!cat || x.cat === cat);
       return s + (ok ? x.qty * x.pu : 0);
     }, 0);
   }
 
-  // Évolution « ↗ +120 FC (+12,5 %) » : rouge si ça augmente, vert si ça baisse.
+  // Évolution « ↗ +120,00 € (+12,5 %) » : rouge si ça augmente, vert si ça baisse.
   function trend(cur, prev) {
     var diff = cur - prev;
     if (Math.abs(diff) < 0.005) {
@@ -1010,27 +894,28 @@
       + (diff > 0 ? "↗ +" : "↘ ") + eur(diff) + pct + "</span>";
   }
 
-  // Bilan d’une période : total, comparaison, détail par catégorie et historique.
-  function monthlyHtml(list, key) {
-    var prev = monthShift(key, -1);
-    var cur = monthTotal(list, key);
+  // Bilan d’un mois : total, comparaison, détail par catégorie et historique.
+  function monthlyHtml(list, ym) {
+    var prev = monthShift(ym, -1);
+    var cur = monthTotal(list, ym);
     var before = monthTotal(list, prev);
-    var h = '<div class="tot"><div><b>' + eur(cur) + "</b><span>" + monthLabel(key) + "</span></div>"
+    var h = '<div class="tot"><div><b>' + eur(cur) + "</b><span>" + monthLabel(ym) + "</span></div>"
       + "<div><b>" + eur(before) + "</b><span>" + monthLabel(prev) + "</span></div></div>"
-      + "<p>" + trend(cur, before) + ' <span class="mut">vs période précédente</span></p>';
+      + "<p>" + trend(cur, before) + ' <span class="mut">vs mois précédent</span></p>';
     var cats = {};
     list.forEach(function (x) {
-      if (inKey(x.date, key) || inKey(x.date, prev)) {
+      var m = (x.date || "").slice(0, 7);
+      if (m === ym || m === prev) {
         cats[x.cat] = 1;
       }
     });
     Object.keys(cats).forEach(function (c) {
-      h += '<div class="row"><span>' + esc(c) + "</span><span>" + eur(monthTotal(list, key, c)) + " "
-        + trend(monthTotal(list, key, c), monthTotal(list, prev, c)) + "</span></div>";
+      h += '<div class="row"><span>' + esc(c) + "</span><span>" + eur(monthTotal(list, ym, c)) + " "
+        + trend(monthTotal(list, ym, c), monthTotal(list, prev, c)) + "</span></div>";
     });
-    h += '<p class="mut" style="margin-top:10px">Dernières périodes</p>';
+    h += '<p class="mut" style="margin-top:10px">Derniers mois</p>';
     for (var i = 0; i < MONTHS_BACK; i++) {
-      var m = monthShift(key, -i);
+      var m = monthShift(ym, -i);
       var t = monthTotal(list, m);
       h += '<div class="row"><span>' + monthLabel(m) + "</span><span>" + eur(t) + " "
         + trend(t, monthTotal(list, monthShift(m, -1))) + "</span></div>";
@@ -1060,7 +945,6 @@
     }
     status();
     drawCurSwitch();
-    $("d-m").style.display = $("r-m").style.display = workPeriod() ? "none" : "";
     var all = live("expenses");
     var f = $("d-f").value;
     var tot = 0;
@@ -1076,12 +960,12 @@
       h += '<div><b>' + eur(by[k]) + '</b><span>' + esc(k) + '</span></div>';
     });
     $("tot").innerHTML = h;
-    $("d-mo").innerHTML = monthlyHtml(all, viewKey("d-m"));
+    $("d-mo").innerHTML = monthlyHtml(all, $("d-m").value || thisMonth());
     viewCur = VIEW.ration;
     var rationList = all.filter(function (x) {
       return x.cat === RATION;
     });
-    $("r-mo").innerHTML = monthlyHtml(rationList, viewKey("r-m"));
+    $("r-mo").innerHTML = monthlyHtml(rationList, $("r-m").value || thisMonth());
     $("r-list").innerHTML = rationList.length ? rationList.sort(function (a, b) {
       return (b.date || "").localeCompare(a.date || "");
     }).map(function (x) {
@@ -1184,24 +1068,17 @@
         + '<div class="mut">' + esc(x.by) + ' <button data-del="images|' + x.id + '">✕</button></div></div></div>';
     }).join("") : '<p class="mut">Aucune pièce dans le catalogue.</p>';
     var ms = live("messages").sort(function (a, b) {
-      return (a.ts || a.updatedAt) - (b.ts || b.updatedAt);
+      return a.updatedAt - b.updatedAt;
     }).slice(-150);
     var cl = $("c-list");
     var nw = cl.dataset.n !== String(ms.length);
-    var lastDay = "";
     cl.innerHTML = ms.map(function (x) {
-      var t0 = x.ts || x.updatedAt, mine = me && x.uid === me.id, sep = "";
-      if (new Date(t0).toDateString() !== lastDay) {
-        lastDay = new Date(t0).toDateString();
-        sep = '<div class="cday">' + dayLabel(t0) + "</div>";
-      }
+      var mine = me && x.uid === me.id;
       var head = mine ? "" : (window.CL && CL.msgHead ? CL.msgHead(x) : '<div class="mhead"><span class="mname">' + esc(x.by) + "</span></div>");
-      var time = new Date(t0).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-      var photo = (x.src || x.path)
-        ? '<img class="mimg" data-mimg="' + esc(x.id) + '" loading="lazy" alt="Photo" src="' + esc(imageUrl(x)) + '">' : "";
-      return sep + '<div class="mrow' + (mine ? " me" : "") + (SEL["messages|" + x.id] ? " sel" : "")
-        + '" data-sel="messages|' + x.id + '"><div class="msg' + (mine ? " me" : "") + '">' + head + photo
-        + (x.text ? '<div class="mtxt">' + esc(x.text) + "</div>" : "") + '<small class="mmeta">'
+      var time = new Date(x.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      return '<div class="mrow' + (mine ? " me" : "") + (SEL["messages|" + x.id] ? " sel" : "")
+        + '" data-sel="messages|' + x.id + '"><div class="msg' + (mine ? " me" : "") + '">' + head
+        + '<div class="mtxt">' + esc(x.text) + '</div><small class="mmeta">'
         + (x.edited ? "modifié · " : "") + time + pend(x) + "</small></div></div>";
     }).join("") || '<p class="mut">Aucun message.</p>';
     if (tab === "chat" && nw) {
@@ -1217,42 +1094,6 @@
     navigator.serviceWorker.register("sw.js").catch(function () {
     });
   }
-  // ============================================================
-  // Navigation : le bouton retour revient à la page précédente
-  // ============================================================
-  var navStack = [];   // pages visitées avant la page courante
-
-  // Ouvre une page. replace = true : la page courante n’est pas gardée dans l’historique
-  // (utile après un enregistrement, pour ne pas revenir au formulaire).
-  function go(t, replace) {
-    if (t === tab) {
-      render();
-      return;
-    }
-    if (t === "home") {
-      navStack = [];
-    } else if (!replace) {
-      navStack.push(tab);
-      if (navStack.length > 40) { navStack.shift(); }
-    }
-    tab = t;
-    try { history[replace ? "replaceState" : "pushState"]({ app: 1 }, ""); } catch (e) { /* historique indisponible */ }
-    render();
-  }
-
-  // Page précédente (appelée par le bouton retour du téléphone).
-  function back() {
-    tab = navStack.pop() || "home";
-    render();
-  }
-
-  // Flèche de l’application : même chemin que le bouton retour du téléphone.
-  function goBack() {
-    if (navStack.length) { history.back(); } else { go("home"); }
-  }
-  window.addEventListener("popstate", back);
-  try { history.replaceState({ app: 1 }, ""); } catch (e) { /* historique indisponible */ }
-
   // Passerelle pour v3.js (tableau de bord, annonces, profil, équipe).
   window.CL = {
     SEL: SEL, render: render,
@@ -1266,8 +1107,7 @@
     me: function () { return me; },
     admin: function () { return isAdmin; },
     tab: function () { return tab; },
-    go: go, back: goBack, inKey: inKey, workPeriod: workPeriod, calMonth: calMonth,
-    addDays: addDays, daysBetween: daysBetween, iso: iso, monthName: monthLabel
+    go: function (t) { tab = t; render(); }
   };
 
   start();
